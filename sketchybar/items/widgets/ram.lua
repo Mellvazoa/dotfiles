@@ -89,16 +89,10 @@ local function update_ram()
   end)
 end
 
+local popup_launch = require("helpers.popup_launch")
+
 ram:subscribe({ "routine", "forced", "system_woke" }, update_ram)
 
 ram:subscribe("mouse.clicked", function()
-  local open = ram_island:query().popup.drawing == "off"
-  ram_island:set({ popup = { drawing = open } })
-  if open then
-    update_ram()
-  end
-end)
-
-ram_island:subscribe("mouse.exited.global", function()
-  ram_island:set({ popup = { drawing = false } })
+  popup_launch.open(ram_island, "ram")
 end)

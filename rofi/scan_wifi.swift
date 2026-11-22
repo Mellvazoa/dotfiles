@@ -15,7 +15,8 @@ do {
         let sec = net.supportsSecurity(.wpa3Personal) ? "WPA3" :
                   (net.supportsSecurity(.wpa2Personal) ? "WPA2" :
                   (net.supportsSecurity(.none) ? "Open" : "Secured"))
-        print("\(ssid)\t\(net.rssiValue)\t\(sec)\t\(isCurrent)")
+        let ch = net.wlanChannel?.channelNumber ?? 0
+        print("\(ssid)\t\(net.rssiValue)\t\(sec)\t\(isCurrent)\t\(ch)")
     }
 } catch {
     exit(1)

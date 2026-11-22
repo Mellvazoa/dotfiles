@@ -1,0 +1,244 @@
+/* Zen Browser web content transparency — smoky blurred backdrop only, media & text stay 100% opaque */
+
+/* 1. Blank & New Tab pages: pure smoky wallpaper */
+@-moz-document url-prefix("about:blank"), url-prefix("about:newtab"), url-prefix("about:home") {
+  :root,
+  html,
+  body,
+  #root,
+  .outer-wrapper,
+  main,
+  .body-wrapper {
+    --newtab-background-color: transparent !important;
+    --newtab-background-color-secondary: transparent !important;
+    --background-color-canvas: transparent !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  .non-collapsible-section,
+  .top-sites-list,
+  .search-wrapper,
+  .personalizeButtonWrapper,
+  .personalize-button,
+  .logo-and-wordmark-wrapper,
+  #zen-watermark,
+  footer {
+    display: none !important;
+  }
+}
+
+/* 2. ChatGPT (chatgpt.com / chat.openai.com) */
+@-moz-document domain("chatgpt.com"), domain("chat.openai.com") {
+  html:not(.light) {
+    color-scheme: dark !important;
+    --main-surface-background: transparent !important;
+    --main-surface-primary: transparent !important;
+    --main-surface-secondary: rgba(22, 22, 26, 0.38) !important;
+    --main-surface-tertiary: rgba(30, 30, 36, 0.48) !important;
+    --sidebar-surface-primary: rgba(16, 16, 20, 0.34) !important;
+    --sidebar-surface-secondary: rgba(28, 28, 34, 0.48) !important;
+    --composer-surface: rgba(22, 22, 26, 0.56) !important;
+    --message-surface: rgba(26, 26, 32, 0.44) !important;
+    --bg-primary: transparent !important;
+    --bg-secondary: rgba(22, 22, 26, 0.38) !important;
+    --bg-tertiary: rgba(30, 30, 36, 0.48) !important;
+    --bg-scrim: rgba(12, 12, 16, 0.65) !important;
+    --text-primary: rgba(244, 244, 248, 0.96) !important;
+    --text-secondary: rgba(210, 210, 220, 0.80) !important;
+  }
+
+  html:not(.light) body,
+  html:not(.light) #__next,
+  html:not(.light) main,
+  html:not(.light) #page-header,
+  html:not(.light) .bg-token-main-surface-primary,
+  html:not(.light) .bg-token-bg-primary,
+  html:not(.light) [data-testid="conversation-turns"] {
+    background: transparent !important;
+    background-color: transparent !important;
+    color: rgba(244, 244, 248, 0.95);
+  }
+
+  html:not(.light) #stage-slideover-sidebar,
+  html:not(.light) [data-testid="left-sidebar"],
+  html:not(.light) nav[aria-label="Chat history"] {
+    background: rgba(16, 16, 20, 0.34) !important;
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  html:not(.light) [data-testid="composer-background"],
+  html:not(.light) form[data-type="unified-composer"] .bg-token-composer-surface {
+    background: rgba(22, 22, 26, 0.56) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    backdrop-filter: blur(16px) !important;
+  }
+
+  html:not(.light) [data-message-author-role="user"] .bg-token-message-surface,
+  html:not(.light) pre,
+  html:not(.light) pre > div {
+    background: rgba(20, 20, 24, 0.50) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  }
+
+  /* Keep floating menus, dialogs, and popovers readable with matching light text */
+  html:not(.light) [role="menu"],
+  html:not(.light) [role="dialog"],
+  html:not(.light) [role="listbox"],
+  html:not(.light) [data-radix-popper-content-wrapper] > * {
+    background: rgba(22, 22, 26, 0.94) !important;
+    color: rgba(244, 244, 248, 0.96) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+}
+
+/* 3. YouTube (youtube.com) — smoky glass canvas + crisp opaque thumbnails, player, avatars & text */
+@-moz-document domain("youtube.com") {
+  html[dark],
+  html[dark] body,
+  html[dark] ytd-app {
+    color-scheme: dark !important;
+    --yt-spec-base-background: transparent !important;
+    --yt-spec-general-background-a: transparent !important;
+    --yt-spec-general-background-b: transparent !important;
+    --yt-spec-general-background-c: transparent !important;
+    --yt-spec-brand-background-primary: transparent !important;
+    --yt-spec-brand-background-solid: rgba(18, 18, 22, 0.42) !important;
+    --yt-spec-raised-background: rgba(20, 20, 24, 0.62) !important;
+    --yt-spec-menu-background: rgba(22, 22, 26, 0.94) !important;
+    --yt-spec-text-primary: rgba(244, 244, 248, 0.96) !important;
+    --yt-spec-text-secondary: rgba(200, 200, 210, 0.78) !important;
+    --yt-spec-additive-background: rgba(255, 255, 255, 0.08) !important;
+    --ytd-searchbox-background: rgba(12, 12, 16, 0.56) !important;
+    --ytd-searchbox-legacy-button-color: rgba(24, 24, 28, 0.56) !important;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  html[dark] #page-manager.ytd-app,
+  html[dark] ytd-browse,
+  html[dark] ytd-watch-flexy,
+  html[dark] ytd-search,
+  html[dark] #columns.ytd-watch-flexy,
+  html[dark] #primary.ytd-watch-flexy,
+  html[dark] #secondary.ytd-watch-flexy,
+  html[dark] ytd-masthead,
+  html[dark] ytd-masthead #container,
+  html[dark] ytd-masthead #background,
+  html[dark] #masthead-container.ytd-app,
+  html[dark] #background.ytd-masthead,
+  html[dark] #frosted-glass,
+  html[dark] #frosted-glass.ytd-app,
+  html[dark] ytd-mini-guide-renderer,
+  html[dark] #guide-content.ytd-app,
+  html[dark] #chips-wrapper.ytd-feed-filter-chip-bar-renderer,
+  html[dark] ytd-feed-filter-chip-bar-renderer {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Search pill matches dark glass bar in reference */
+  html[dark] .ytSearchboxComponentInputBox,
+  html[dark] #search-form #container.ytd-searchbox {
+    background: rgba(10, 10, 14, 0.58) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+  }
+
+  html[dark] #description.ytd-watch-metadata,
+  html[dark] ytd-comments #sections,
+  html[dark] ytd-playlist-panel-renderer #container {
+    background: rgba(18, 18, 22, 0.28) !important;
+  }
+
+  /* Keep popups, account menus, search suggestions, and drawers crisp */
+  html[dark] tp-yt-paper-dialog,
+  html[dark] tp-yt-iron-dropdown,
+  html[dark] ytd-multi-page-menu-renderer,
+  html[dark] ytd-popup-container tp-yt-iron-dropdown > *,
+  html[dark] .ytSearchboxComponentSuggestionsContainer,
+  html[dark] tp-yt-app-drawer[opened] #contentContainer.tp-yt-app-drawer {
+    background: rgba(20, 20, 24, 0.94) !important;
+    color: rgba(244, 244, 248, 0.96) !important;
+  }
+}
+
+/* 4. DeepSeek (chat.deepseek.com) */
+@-moz-document domain("chat.deepseek.com") {
+  :root,
+  html,
+  body,
+  #root {
+    --ds-rgb-bg-base: 0, 0, 0 !important;
+    --dsr-bg: transparent !important;
+    --dsr-main-bg: transparent !important;
+    --dsr-side-bg: rgba(16, 16, 20, 0.34) !important;
+    --dsr-input-bg: rgba(22, 22, 26, 0.55) !important;
+    --dsr-local-bg: rgba(22, 22, 26, 0.38) !important;
+    --ds-button-secondary-bg: rgba(34, 34, 40, 0.55) !important;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  [class*="sidebar"],
+  nav {
+    background: rgba(16, 16, 20, 0.34) !important;
+  }
+
+  [class*="code-block"],
+  pre {
+    background: rgba(18, 18, 22, 0.55) !important;
+  }
+}
+
+/* 5. GitHub (github.com) */
+@-moz-document domain("github.com") {
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) {
+    --bgColor-default: transparent !important;
+    --bgColor-inset: rgba(16, 16, 20, 0.34) !important;
+    --bgColor-muted: rgba(22, 22, 26, 0.42) !important;
+    --header-bgColor: transparent !important;
+    --page-header-bgColor: transparent !important;
+    --overlay-bgColor: rgba(22, 22, 26, 0.94) !important;
+    --fgColor-default: #f0f6fc !important;
+    --fgColor-muted: #9198a1 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) body,
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) .AppHeader,
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) .AppHeader-globalBar,
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) .Layout-main,
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) .Layout-sidebar,
+  html:is([data-color-mode="dark"], [data-color-mode="auto"]) .application-main {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+}
+
+/* 6. Chess.com & Lichess — keep board and page 100% opaque (no wallpaper bleed) */
+@-moz-document domain("chess.com"), domain("lichess.org") {
+  :root,
+  html,
+  body,
+  #board-layout-main,
+  .board-layout-main,
+  .board-layout-chessboard,
+  wc-chess-board,
+  chess-board,
+  cg-board {
+    background-color: #302e2b !important;
+    opacity: 1 !important;
+    backdrop-filter: none !important;
+  }
+
+  wc-chess-board *,
+  chess-board *,
+  cg-board * {
+    backdrop-filter: none !important;
+  }
+}

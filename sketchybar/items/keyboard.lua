@@ -11,7 +11,7 @@ local kbd = sbar.add("item", "keyboard", {
   icon = {
     string        = icons.keyboard or "󰌌",
     color         = colors.lavender,
-    padding_left  = 8,
+    padding_left  = 6,
     padding_right = 3,
     font = {
       family = settings.font.text,
@@ -23,7 +23,7 @@ local kbd = sbar.add("item", "keyboard", {
     string        = "RU",
     color         = colors.white,
     padding_left  = 0,
-    padding_right = 8,
+    padding_right = 6,
     font = {
       family = settings.font.numbers,
       style  = settings.font.style_map["Bold"],
@@ -34,7 +34,8 @@ local kbd = sbar.add("item", "keyboard", {
   padding_right = 0,
 })
 
-island({ kbd.name }, "keyboard.island")
+local keyboard_island = island({ kbd.name }, "keyboard.island")
+local popup_launch = require("helpers.popup_launch")
 
 local function update_layout(layout)
   if not layout or layout == "" then return end
@@ -58,7 +59,11 @@ kbd:subscribe({ "forced", "system_woke" }, function()
   end)
 end)
 
--- Click toggles layout
-kbd:subscribe("mouse.clicked", function()
-  sbar.exec("$CONFIG_DIR/helpers/event_providers/keyboard_load/bin/keyboard_load toggle")
+-- Left click toggles layout immediately; right click opens native layout popover
+kbd:subscribe("mouse.clicked", function(env)
+  if env and env.BUTTON == "right" then
+    popup_launch.open(keyboard_island, "keyboard")
+  else
+    sbar.exec("$CONFIG_DIR/helpers/event_providers/keyboard_load/bin/keyboard_load toggle")
+  end
 end)

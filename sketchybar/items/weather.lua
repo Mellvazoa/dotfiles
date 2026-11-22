@@ -9,7 +9,7 @@ local weather = sbar.add("item", "widgets.weather", {
   icon = {
     string        = "󰖐",
     color         = colors.lavender,
-    padding_left  = 10,
+    padding_left  = 8,
     padding_right = 4,
     font = {
       family = settings.font.text,
@@ -21,7 +21,7 @@ local weather = sbar.add("item", "widgets.weather", {
     string        = "--°",
     color         = colors.white,
     padding_left  = 2,
-    padding_right = 10,
+    padding_right = 8,
     font = {
       family = settings.font.numbers,
       style  = settings.font.style_map["Bold"],
@@ -213,17 +213,8 @@ weather:subscribe({ "routine", "forced", "system_woke" }, function()
 end)
 
 -- ── Popup toggle ──────────────────────────────────────────────────────────────
-local function hide()
-  weather_island:set({ popup = { drawing = false } })
-end
+local popup_launch = require("helpers.popup_launch")
 
-local function toggle()
-  local open = weather_island:query().popup.drawing == "off"
-  weather_island:set({ popup = { drawing = open } })
-  if open then
-    update_weather()
-  end
-end
-
-weather:subscribe("mouse.clicked", toggle)
-weather_island:subscribe("mouse.exited.global", hide)
+weather:subscribe("mouse.clicked", function()
+  popup_launch.open(weather_island, "weather")
+end)

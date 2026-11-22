@@ -1,0 +1,140 @@
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index 0526964..b622908 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -70,7 +70,9 @@ objc2-foundation = { version = "0.2.2", features = [
+ ] }
+ objc2-app-kit = { version = "0.2.2", features = [
+   "NSApplication",
++  "NSButton",
+   "NSColor",
++  "NSControl",
+   "NSResponder",
+   "NSView",
+   "NSWindow",
+@@ -132,8 +134,4 @@ rustflags = [
+     "-C", "link-arg=-fuse-ld=lld",
+ ]
+ 
+-# Also use lld on macos
+-[target.'cfg(target_os = "macos")']
+-rustflags = [
+-    "-C", "link-arg=-fuse-ld=lld",
+-]
++# System linker works cleanly on macOS without requiring separate lld installation
+diff --git a/src-tauri/src/functionality/configure/macos.rs b/src-tauri/src/functionality/configure/macos.rs
+index 38640a8..2b3c143 100644
+--- a/src-tauri/src/functionality/configure/macos.rs
++++ b/src-tauri/src/functionality/configure/macos.rs
+@@ -4,4 +4,6 @@ use crate::functionality::menu;
+ 
+ pub fn configure(window: &tauri::WebviewWindow<crate::Runtime>) {
+   menu::create_menubar(window.app_handle()).unwrap_or_default();
++  #[cfg(feature = "blur")]
++  crate::window::blur::hide_traffic_lights(window);
+ }
+diff --git a/src-tauri/src/main.rs b/src-tauri/src/main.rs
+index 39f99d4..14415a5 100644
+--- a/src-tauri/src/main.rs
++++ b/src-tauri/src/main.rs
+@@ -440,6 +440,7 @@ fn main() {
+       }
+ 
+       let config = get_config();
++      let is_blurred = config.blur.clone().unwrap_or("none".to_string()) != "none";
+       let preinject = PREINJECT.clone();
+       let title = format!("Dorion - v{}", app.package_info().version);
+       let mut win = WebviewWindowBuilder::new(app, "main", url_ext)
+@@ -452,10 +453,13 @@ fn main() {
+         .visible(false)
+         .decorations(true)
+         .shadow(true)
+-        .transparent(
+-          config.blur.unwrap_or("none".to_string()) != "none"
+-        )
+-        .background_color(tauri::window::Color(47, 49, 54, 255))
++        .theme(Some(tauri::Theme::Dark))
++        .transparent(is_blurred)
++        .background_color(if is_blurred {
++          tauri::window::Color(0, 0, 0, 0)
++        } else {
++          tauri::window::Color(47, 49, 54, 255)
++        })
+         .zoom_hotkeys_enabled(false)
+         .browser_extensions_enabled(true);
+ 
+diff --git a/src-tauri/src/window/blur.rs b/src-tauri/src/window/blur.rs
+index 046fe58..925ccc9 100644
+--- a/src-tauri/src/window/blur.rs
++++ b/src-tauri/src/window/blur.rs
+@@ -30,17 +30,64 @@ pub fn apply_effect(win: tauri::WebviewWindow<crate::Runtime>, effect: &str) {
+   }
+ }
+ 
++#[cfg(target_os = "macos")]
++pub fn hide_traffic_lights(win: &tauri::WebviewWindow<crate::Runtime>) {
++  use objc2_app_kit::{NSWindow, NSWindowButton};
++
++  if let Ok(ns_ptr) = win.ns_window() {
++    unsafe {
++      let ns_win = &*(ns_ptr as *const NSWindow);
++      for btn in [
++        NSWindowButton::NSWindowCloseButton,
++        NSWindowButton::NSWindowMiniaturizeButton,
++        NSWindowButton::NSWindowZoomButton,
++      ] {
++        if let Some(view) = ns_win.standardWindowButton(btn) {
++          view.setHidden(true);
++        }
++      }
++    }
++  }
++}
++
+ #[cfg(target_os = "macos")]
+ #[tauri::command]
+ pub fn apply_effect(win: tauri::WebviewWindow<crate::Runtime>, effect: &str) {
+-  use window_vibrancy::{NSVisualEffectMaterial, apply_vibrancy};
++  use objc2_app_kit::{NSColor, NSWindow};
+ 
+-  #[allow(clippy::single_match)]
+-  match effect {
+-    "vibrancy" => {
+-      apply_vibrancy(win, NSVisualEffectMaterial::HudWindow, None, None).unwrap_or_default()
++  unsafe extern "C" {
++    fn CGSMainConnectionID() -> u32;
++    fn CGSSetWindowBackgroundBlurRadius(
++      connection: u32,
++      window_number: isize,
++      radius: i32,
++    ) -> i32;
++  }
++
++  let _ = win.set_theme(Some(tauri::Theme::Dark));
++  hide_traffic_lights(&win);
++
++  if let Ok(ns_ptr) = win.ns_window() {
++    unsafe {
++      let ns_win = &*(ns_ptr as *const NSWindow);
++      let clear = effect != "none";
++      ns_win.setOpaque(!clear);
++      if clear {
++        ns_win.setBackgroundColor(Some(&NSColor::clearColor()));
++      }
++
++      // Direct WindowServer blur like kitty (no heavy HudWindow gray veil, no inactive brightening)
++      let radius = match effect {
++        "vibrancy" => 26,
++        "transparent" => 0,
++        _ => 0,
++      };
++      let _ = CGSSetWindowBackgroundBlurRadius(
++        CGSMainConnectionID(),
++        ns_win.windowNumber(),
++        radius,
++      );
+     }
+-    _ => {}
+   }
+ }
+ 

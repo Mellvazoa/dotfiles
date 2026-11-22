@@ -150,7 +150,7 @@ sbar.add("item", {
 local choose_net_btn = sbar.add("item", {
   position = "popup." .. wifi_island.name,
   width    = popup_w,
-  icon     = { string = "󰤨  Choose Wi-Fi Network...", align = "center", width = popup_w, color = colors.lavender, font = { size = 11 } },
+  icon     = { string = "󰤨  Wi-Fi, Bluetooth & AirDrop...", align = "center", width = popup_w, color = colors.lavender, font = { size = 11 } },
   label    = { drawing = false },
 })
 
@@ -298,13 +298,26 @@ local function toggle()
   end
 end
 
-wifi_icon:subscribe("mouse.clicked", toggle)
-wifi_island:subscribe("mouse.exited.global", hide)
-
 local function open_wifi_menu()
   hide()
-  sbar.exec("python3 ~/.config/rofi/wifi_menu.py")
+  local rect = wifi_island:query().bounding_rects
+  local d1 = type(rect) == "table" and rect["display-1"] or nil
+  if type(d1) == "table" and type(d1.origin) == "table" and type(d1.size) == "table" then
+    local anchor_x = math.floor(d1.origin[1] + d1.size[1] / 2)
+    sbar.exec("~/.local/bin/arona-control --anchor-x " .. anchor_x)
+  else
+    sbar.exec("~/.local/bin/arona-control")
+  end
 end
+
+wifi_icon:subscribe("mouse.clicked", function(env)
+  if env and env.BUTTON == "right" then
+    toggle()
+  else
+    open_wifi_menu()
+  end
+end)
+wifi_island:subscribe("mouse.exited.global", hide)
 
 choose_net_btn:subscribe("mouse.clicked", open_wifi_menu)
 ssid_row:subscribe("mouse.clicked", open_wifi_menu)

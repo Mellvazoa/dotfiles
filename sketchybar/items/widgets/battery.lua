@@ -114,17 +114,8 @@ battery:subscribe({ "routine", "power_source_change", "system_woke" }, function(
   end)
 end)
 
-battery:subscribe("mouse.clicked", function()
-  local open = battery_island:query().popup.drawing == "off"
-  battery_island:set({ popup = { drawing = open } })
-  if open then
-    sbar.exec("pmset -g batt", function(batt_info)
-      local found, _, rem = batt_info:find(" (%d+:%d+) remaining")
-      remaining_time:set({ label = found and rem .. "h" or "No estimate" })
-    end)
-  end
-end)
+local popup_launch = require("helpers.popup_launch")
 
-battery_island:subscribe("mouse.exited.global", function()
-  battery_island:set({ popup = { drawing = false } })
+battery:subscribe("mouse.clicked", function()
+  popup_launch.open(battery_island, "battery")
 end)

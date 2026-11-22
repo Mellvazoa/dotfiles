@@ -1,0 +1,25 @@
+{
+  "autoupdate": false,
+  "blur": "vibrancy",
+  "blur_css": false,
+  "cache_css": false,
+  "client_mods": [
+    "Shelter",
+    "Vencord"
+  ],
+  "client_plugins": true,
+  "client_type": "default",
+  "desktop_notifications": true,
+  "disable_hardware_accel": false,
+  "multi_instance": false,
+  "open_on_startup": false,
+  "profile": "default",
+  "rpc_server": false,
+  "themes": [
+    "smoky-hud.css"
+  ],
+  "tray_icon_enabled": true,
+  "unread_badge": true,
+  "update_notify": true,
+  "use_native_titlebar": false
+}

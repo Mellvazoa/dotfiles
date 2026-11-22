@@ -66,7 +66,8 @@ sbar.add("item", { position = "popup." .. media_cover.name, icon = { string = ic
 sbar.add("item", { position = "popup." .. media_cover.name, icon = { string = icons.media.forward },    label = { drawing = false }, click_script = "nowplaying-cli next" })
 
 -- Wrap in media island
-island({ media_cover.name, media_artist.name, media_title.name }, "media.island")
+local media_island = island({ media_cover.name, media_artist.name, media_title.name }, "media.island")
+local popup_launch = require("helpers.popup_launch")
 
 local interrupt = 0
 local function animate_detail(detail)
@@ -99,5 +100,4 @@ end)
 
 media_cover:subscribe("mouse.entered",      function() interrupt = interrupt + 1; animate_detail(true)  end)
 media_cover:subscribe("mouse.exited",       function() animate_detail(false) end)
-media_cover:subscribe("mouse.clicked",      function() media_cover:set({ popup = { drawing = "toggle" } }) end)
-media_title:subscribe("mouse.exited.global",function() media_cover:set({ popup = { drawing = false } }) end)
+media_cover:subscribe("mouse.clicked",      function() popup_launch.open(media_island, "media") end)

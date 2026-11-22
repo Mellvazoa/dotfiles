@@ -1,0 +1,155 @@
+/* Zen Browser chrome customizations — Multiple Toolbars + smoky macOS HUD glass */
+
+:root {
+  --zen-themed-toolbar-bg: transparent !important;
+  --zen-main-browser-background: transparent !important;
+  --zen-main-browser-background-toolbar: transparent !important;
+  --zen-transparent-browser-background: transparent !important;
+  --zen-urlbar-bg: rgba(34, 34, 38, 0.44) !important;
+  --zen-sidebar-width: 52px;
+}
+
+/* Keep window frame and workspace wrappers transparent over NSVisualEffectMaterial.hudWindow */
+#main-window,
+#browser,
+#zen-browser-background,
+#zen-toolbar-background,
+#zen-main-app-wrapper,
+#zen-appcontent-wrapper,
+#zen-tabbox-wrapper,
+#tabbrowser-tabbox,
+#tabbrowser-tabpanels,
+#tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer,
+.browserSidebarContainer,
+.browserContainer,
+.browserStack,
+.browserStack > browser,
+#tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer browser[type="content"],
+#tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer browser[type="content"]:not([transparent="true"]),
+#tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer browser[type="content"][transparent="true"] {
+  --zen-transparent-browser-background: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* Gentle smoky veil so bright wallpapers still feel deeply frosted like the reference */
+#zen-browser-background::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 14, 18, 0.16);
+  pointer-events: none;
+}
+
+/* Collapsed icon-only vertical sidebar (always visible on the left) */
+#navigator-toolbox {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-inline-end: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+#zen-sidebar-splitter,
+#PersonalToolbar {
+  display: none !important;
+}
+
+/* Top horizontal toolbar */
+#zen-appcontent-navbar-wrapper,
+#zen-appcontent-navbar-container,
+#nav-bar {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#nav-bar {
+  padding-block: 4px !important;
+  padding-inline: 8px !important;
+  min-height: 38px !important;
+}
+
+/* Centered smoky pill URL bar */
+#urlbar-container {
+  margin-inline: auto !important;
+  max-width: min(720px, 58vw) !important;
+  flex: 1 1 auto !important;
+}
+
+#urlbar:not([breakout-extend], [open]) > :is(#urlbar-background, .urlbar-background) {
+  background: rgba(34, 34, 38, 0.44) !important;
+  background-color: rgba(34, 34, 38, 0.44) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+#urlbar:not([breakout-extend], [open]):hover > :is(#urlbar-background, .urlbar-background) {
+  background: rgba(44, 44, 50, 0.52) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Expanded/focused URL bar + autocomplete results must stay highly legible */
+#urlbar:is([breakout-extend], [open]) > :is(#urlbar-background, .urlbar-background) {
+  background: rgba(20, 20, 24, 0.92) !important;
+  background-color: rgba(20, 20, 24, 0.92) !important;
+  backdrop-filter: blur(24px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+.urlbarView-row[selected] {
+  background-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+/* Keep popups, panels, context menus, and toasts dark and readable */
+menupopup,
+panel:not(#autoscroller),
+.panel-subview-body {
+  --panel-background: rgba(22, 22, 26, 0.94) !important;
+  --arrowpanel-background: rgba(22, 22, 26, 0.94) !important;
+  --panel-border-color: rgba(255, 255, 255, 0.12) !important;
+  --arrowpanel-border-color: rgba(255, 255, 255, 0.12) !important;
+  --panel-color: rgba(244, 244, 248, 0.96) !important;
+  --arrowpanel-color: rgba(244, 244, 248, 0.96) !important;
+}
+
+#zen-toast-container .zen-toast {
+  background: rgba(22, 22, 26, 0.94) !important;
+  color: rgba(244, 244, 248, 0.96) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Subtle dark glass tab icon styling inside collapsed sidebar */
+.tabbrowser-tab[selected] .tab-background {
+  background: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+
+.tabbrowser-tab:hover:not([selected]) .tab-background {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Remove heavy chrome corner frame / shadow so glass blends seamlessly */
+#zen-tabbox-wrapper::before,
+#zen-tabbox-wrapper::after,
+#tabbrowser-tabbox::before,
+#tabbrowser-tabbox::after {
+  box-shadow: none !important;
+}
+
+/* Keep Chess.com / Lichess tabs opaque even over macOS vibrancy */
+#main-window:has(.tabbrowser-tab[selected][label*="Chess"]),
+#main-window:has(.tabbrowser-tab[selected][label*="lichess"]) {
+  .browserStack > browser {
+    background-color: #302e2b !important;
+  }
+}

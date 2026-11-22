@@ -120,67 +120,14 @@ volume_icon:subscribe("system_woke", refresh_volume)
 refresh_volume()
 
 -- ── Popup toggle ──────────────────────────────────────────────────────────────
-local function collapse()
-  if volume_island:query().popup.drawing == "on" then
-    volume_island:set({ popup = { drawing = false } })
-    sbar.remove('/volume.device\\.*/')
-  end
-end
-
-local function populate_devices(on_done)
-  sbar.exec(AUDIO_VOL .. " devices", function(available)
-    sbar.remove('/volume.device\\.*/')
-    local counter = 0
-    if available then
-      for line in string.gmatch(available, '[^\r\n]+') do
-        local uid, name, cur = line:match("^(.-)\t(.-)\t([01])$")
-        if uid and name then
-          local color = (cur == "1") and colors.white or colors.grey
-          local esc_uid = uid:gsub('"', '\\"')
-          sbar.add("item", "volume.device." .. counter, {
-            position      = "popup." .. volume_island.name,
-            width         = popup_w,
-            scroll_texts  = false,
-            updates       = true,
-            icon          = { drawing = false, width = 0, padding_left = 0, padding_right = 0 },
-            label         = {
-              string        = name,
-              color         = color,
-              align         = "center",
-              width         = popup_w,
-              padding_left  = 0,
-              padding_right = 0,
-            },
-            click_script  = AUDIO_VOL .. ' select "' .. esc_uid ..
-              '" && sketchybar --set /volume.device\\.*/ label.color=' .. colors.grey ..
-              ' --set $NAME label.color=' .. colors.white ..
-              ' --trigger volume_change',
-          })
-          counter = counter + 1
-        end
-      end
-    end
-    if on_done then on_done() end
-  end)
-end
-
-populate_devices()
+local popup_launch = require("helpers.popup_launch")
 
 local function toggle(env)
   if env and env.BUTTON == "right" then
     sbar.exec("open /System/Library/PreferencePanes/Sound.prefpane")
     return
   end
-
-  local is_closed = volume_island:query().popup.drawing == "off"
-  if is_closed then
-    refresh_volume()
-    populate_devices(function()
-      volume_island:set({ popup = { drawing = true } })
-    end)
-  else
-    collapse()
-  end
+  popup_launch.open(volume_island, "volume")
 end
 
 local function scroll(env)
@@ -190,8 +137,7 @@ local function scroll(env)
   end
 end
 
-volume_icon:subscribe("mouse.clicked",         toggle)
-volume_icon:subscribe("mouse.scrolled",        scroll)
-volume_pct:subscribe("mouse.clicked",          toggle)
-volume_pct:subscribe("mouse.scrolled",         scroll)
-volume_island:subscribe("mouse.exited.global", collapse)
+volume_icon:subscribe("mouse.clicked",  toggle)
+volume_icon:subscribe("mouse.scrolled", scroll)
+volume_pct:subscribe("mouse.clicked",   toggle)
+volume_pct:subscribe("mouse.scrolled",  scroll)

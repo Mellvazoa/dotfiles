@@ -15,8 +15,16 @@ yabai -m signal --add label=zoom_min     event=window_minimized   action="~/.con
 yabai -m signal --add label=zoom_demin   event=window_deminimized action="~/.config/yabai/scripts/smart_zoom.py --deminimized"
 yabai -m signal --add label=window_guard event=window_created     action="~/.config/yabai/scripts/window_guard.py"
 
+# Гарантируем 4 рабочих пространства при старте
+SPACES_COUNT=$(yabai -m query --spaces 2>/dev/null | grep -c '"index":' || echo 1)
+while [ "$SPACES_COUNT" -lt 4 ]; do
+  yabai -m space --create >/dev/null 2>&1 || break
+  SPACES_COUNT=$((SPACES_COUNT + 1))
+done
+
 # ── Основные настройки yabai ───────────────────────────────────────────────────
 yabai -m config external_bar               all:40:0       \
+                menubar_opacity            0.0            \
                 mouse_follows_focus        off            \
                 focus_follows_mouse        off            \
                 window_zoom_persist        on             \
@@ -27,7 +35,7 @@ yabai -m config external_bar               all:40:0       \
                 active_window_opacity      1.0            \
                 normal_window_opacity      1.0            \
                 window_animation_duration  0.0            \
-                insert_feedback_color      0xfffa9a89     \
+                insert_feedback_color      0xffa0a5e3     \
                 split_ratio                0.50           \
                 auto_balance               on             \
                 mouse_modifier             fn             \
@@ -44,9 +52,11 @@ yabai -m config external_bar               all:40:0       \
 # ── Сброс всех старых правил перед добавлением ─────────────────────────────────
 while yabai -m rule --remove 0 2>/dev/null; do :; done
 
-# 1. Прозрачность стандартных окон (Telegram и браузеры)
+# 1. Прозрачность стандартных окон (Telegram и браузеры; Zen использует нативный blur вместо alpha)
 yabai -m rule --add label=op_telegram app="^Telegram$" subrole="^AXStandardWindow$" opacity=0.85
-yabai -m rule --add label=op_browsers app="^(Brave Browser|Safari|Google Chrome|Arc|Zen Browser|Firefox|Vivaldi|Edge)$" subrole="^AXStandardWindow$" opacity=0.78
+yabai -m rule --add label=op_browsers app="^(Brave Browser|Safari|Google Chrome|Arc|Firefox|Vivaldi|Edge)$" subrole="^AXStandardWindow$" opacity=0.78
+yabai -m rule --add label=op_zen      app="^(Zen|Zen Browser)$" subrole="^AXStandardWindow$" opacity=1.0
+yabai -m rule --add label=op_dorion   app="^Dorion$" subrole="^AXStandardWindow$" opacity=1.0
 
 # 2. Специальные приложения и окна настроек
 # Все плавающие окна используют единый sub-layer=above, чтобы свободно меняться уровнями при клике
@@ -81,5 +91,10 @@ nohup "$HOME/Documents/Antigravity/waybar/wallpaper_gallery/bin/wallpaper_galler
 
 killall tg_music 2>/dev/null || true
 nohup "$HOME/.local/bin/tg_music" >/dev/null 2>&1 &
+
+killall menu_guard 2>/dev/null || true
+if [ -x "$HOME/.local/bin/menu_guard" ]; then
+  nohup "$HOME/.local/bin/menu_guard" >/dev/null 2>&1 &
+fi
 
 echo "yabai configuration loaded.."

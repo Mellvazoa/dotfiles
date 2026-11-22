@@ -3,15 +3,15 @@
   "preset": "rose-pine",
   "locked": false,
   "last_dynamic": {
-    "islandHex": "201412",
-    "bg2Hex": "412924",
-    "accentDimHex": "f76044",
-    "wallpaperName": "chainsaw_man_p9jx2e",
+    "bg2Hex": "242641",
+    "islandHex": "121320",
+    "accentLightHex": "c9ccec",
+    "bg1Hex": "191b2d",
     "isArona": false,
-    "accentHex": "fa9a89",
-    "accentLightHex": "f8c6bd",
-    "lilacHex": "f9c075",
-    "textWhiteHex": "f6f3f2",
-    "bg1Hex": "2d1c19"
+    "wallpaperName": "FullSize",
+    "textWhiteHex": "f2f3f6",
+    "accentHex": "a0a5e3",
+    "accentDimHex": "6871d3",
+    "lilacHex": "ab90de"
   }
 }

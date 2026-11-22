@@ -49,6 +49,13 @@ try:
             pwr = round(data.get("sys_power", 0), 1)
 
             if cpu_t > 0:
+                try:
+                    tmp_path = "/tmp/arona_macmon.json.tmp"
+                    with open(tmp_path, "w", encoding="utf-8") as f:
+                        f.write(line)
+                    os.replace(tmp_path, "/tmp/arona_macmon.json")
+                except OSError:
+                    pass
                 subprocess.run([
                     "sketchybar",
                     "--trigger", event_name,

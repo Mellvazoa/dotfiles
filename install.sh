@@ -78,6 +78,22 @@ if [ -d "$DOTFILES_DIR/calendar_popup" ]; then
     echo "[*] Compiling Calendar popup..."
     (cd "$DOTFILES_DIR/calendar_popup" && make && make install)
 fi
+if [ -d "$DOTFILES_DIR/control_hub" ]; then
+    echo "[*] Compiling AronaControl (Wi-Fi / Bluetooth / AirDrop)..."
+    (cd "$DOTFILES_DIR/control_hub" && make && make install)
+fi
+if [ -d "$DOTFILES_DIR/launcher" ]; then
+    echo "[*] Compiling native App Launcher (Cmd+Space)..."
+    (cd "$DOTFILES_DIR/launcher" && make && make install)
+fi
+if [ -d "$DOTFILES_DIR/bar_popup" ]; then
+    echo "[*] Compiling unified native Bar Popover..."
+    (cd "$DOTFILES_DIR/bar_popup" && make && make install)
+fi
+if [ -d "$DOTFILES_DIR/menu_guard" ]; then
+    echo "[*] Compiling top-edge Menu Guard..."
+    (cd "$DOTFILES_DIR/menu_guard" && make && make install)
+fi
 
 # 7. Build & install Telegram Desktop Music Player
 if [ -d "$DOTFILES_DIR/tg_music" ]; then
@@ -100,6 +116,24 @@ fi
 if [ -d "$DOTFILES_DIR/audio_vol" ]; then
     echo "[*] Compiling audio_vol helper..."
     (cd "$DOTFILES_DIR/audio_vol" && make && make install)
+fi
+
+# 10. Link Zen Browser glassmorphism config if profile directory exists
+if [ -d "$HOME/Library/Application Support/zen/Profiles" ] && [ -x "$DOTFILES_DIR/zen/apply.sh" ]; then
+    echo "[*] Applying Zen Browser config..."
+    "$DOTFILES_DIR/zen/apply.sh"
+fi
+
+# 11. Build & install PS5 DualSense macOS controller daemon
+if [ -d "$DOTFILES_DIR/dualsense_ctrl" ]; then
+    echo "[*] Compiling DualSenseCtrl daemon..."
+    (cd "$DOTFILES_DIR/dualsense_ctrl" && make && make install)
+fi
+
+# 12. Apply Dorion (Rust/Tauri Discord client) HUD glass theme if installed
+if [ -d "/Applications/Dorion.app" ] && [ -x "$DOTFILES_DIR/dorion/apply.sh" ]; then
+    echo "[*] Applying Dorion config & glass theme..."
+    "$DOTFILES_DIR/dorion/apply.sh"
 fi
 
 echo ""

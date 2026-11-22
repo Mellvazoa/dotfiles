@@ -1,0 +1,198 @@
+/* Dorion Kitty-Glass Theme — transparent blurred background (#121320 veil), crisp opaque messages, photos, embeds & popouts */
+
+:root,
+html,
+body,
+.theme-dark,
+.theme-light,
+.visual-refresh {
+  color-scheme: dark !important;
+
+  /* Background surfaces -> pure transparent / light smoky tint over active macOS blur */
+  --background-primary: transparent !important;
+  --background-secondary: rgba(18, 19, 32, 0.14) !important;
+  --background-secondary-alt: rgba(18, 19, 32, 0.22) !important;
+  --background-tertiary: rgba(14, 15, 26, 0.10) !important;
+  --background-accent: rgba(160, 165, 227, 0.26) !important;
+  --background-floating: rgba(20, 21, 36, 0.94) !important;
+
+  --background-base-low: transparent !important;
+  --background-base-lower: transparent !important;
+  --background-base-lowest: transparent !important;
+  --background-gradient-low: transparent !important;
+  --background-gradient-lower: transparent !important;
+  --background-gradient-lowest: transparent !important;
+  --background-gradient-chat: transparent !important;
+  --background-surface-high: rgba(24, 25, 42, 0.78) !important;
+  --background-surface-higher: rgba(28, 30, 50, 0.88) !important;
+  --background-surface-highest: rgba(36, 38, 65, 0.92) !important;
+
+  --bg-base-primary: transparent !important;
+  --bg-base-secondary: rgba(18, 19, 32, 0.12) !important;
+  --bg-base-tertiary: rgba(14, 15, 26, 0.10) !important;
+  --bg-surface-raised: rgba(24, 25, 42, 0.88) !important;
+  --bg-surface-overlay: rgba(20, 21, 36, 0.95) !important;
+  --bg-overlay-1: transparent !important;
+  --bg-overlay-2: rgba(18, 19, 32, 0.12) !important;
+  --bg-overlay-3: rgba(22, 23, 38, 0.36) !important;
+  --bg-overlay-chat: transparent !important;
+  --bg-overlay-app-frame: transparent !important;
+
+  --chat-background-default: transparent !important;
+  --home-background: transparent !important;
+  --channeltextarea-background: rgba(18, 19, 32, 0.90) !important;
+
+  --text-normal: #f2f3f6 !important;
+  --text-default: #f2f3f6 !important;
+  --text-muted: #a6aac8 !important;
+  --header-primary: #f2f3f6 !important;
+  --header-secondary: #c9ccec !important;
+  --channels-default: #b8bce0 !important;
+  --interactive-normal: #c9ccec !important;
+  --interactive-hover: #f2f3f6 !important;
+  --interactive-active: #ffffff !important;
+
+  --background-modifier-hover: rgba(160, 165, 227, 0.10) !important;
+  --background-modifier-active: rgba(160, 165, 227, 0.18) !important;
+  --background-modifier-selected: rgba(160, 165, 227, 0.24) !important;
+  --scrollbar-auto-thumb: rgba(160, 165, 227, 0.28) !important;
+  --scrollbar-auto-track: transparent !important;
+  --brand-experiment: #a0a5e3 !important;
+  --brand-500: #a0a5e3 !important;
+}
+
+/* Kitty-style #121320 smoky tint over direct CoreGraphics blur — noticeably stronger transparency */
+html {
+  background: transparent !important;
+}
+
+body {
+  background: rgba(18, 19, 32, 0.42) !important;
+}
+
+#app-mount,
+[class*="app_"],
+[class*="appAsidePanelWrapper_"],
+[class*="notAppAsidePanel_"],
+[class*="bg__"],
+[class*="layers_"],
+[class*="layer_"],
+[class*="baseLayer_"],
+[class*="base_"],
+[class*="content_"],
+[class*="contentRegion_"],
+[class*="standardSidebarView_"],
+[class*="chat_"],
+[class*="chatContent_"],
+[class*="chatLayerWrapper_"],
+[class*="homeWrapper_"],
+[class*="messagesWrapper_"],
+[class*="scrollerContent_"],
+[class*="scroller_"],
+[class*="container_"],
+[class*="page_"],
+[class*="main_"],
+[class*="title_"],
+[class*="tabBody_"],
+[class*="peopleColumn_"],
+[class*="theme-dark"][class*="outer_"],
+[class*="theme-dark"][class*="inner_"] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Top titlebar & left server rail + channel/DM sidebar get very light glass separation */
+[class*="guilds_"],
+nav[aria-label*="Servers"] {
+  background: rgba(14, 15, 26, 0.06) !important;
+}
+
+[class*="sidebar_"],
+[class*="sidebarList_"],
+[class*="members_"],
+[class*="privateChannels_"],
+[class*="nowPlayingColumn_"] {
+  background: rgba(18, 19, 32, 0.08) !important;
+  border-color: rgba(160, 165, 227, 0.12) !important;
+}
+
+/* Keep interactive UI cards, messages, attachments, photos, composer, and user panels crisp & opaque */
+[class*="panels_"],
+[class*="container_"][class*="panels_"] {
+  background: rgba(18, 19, 32, 0.86) !important;
+  border-top: 1px solid rgba(160, 165, 227, 0.14) !important;
+}
+
+/* Message composer bar */
+[class*="channelTextArea_"],
+[class*="channelTextArea_"] [class*="scrollableContainer_"],
+[class*="form_"] [class*="scrollableContainer_"] {
+  background: rgba(18, 19, 32, 0.88) !important;
+  border: 1px solid rgba(160, 165, 227, 0.20) !important;
+  border-radius: 12px !important;
+}
+
+/* Message hover bar, reply previews, embeds, audio/file cards, search pills */
+[class*="message_"]:hover,
+[class*="mentioned_"] {
+  background-color: rgba(24, 25, 42, 0.72) !important;
+}
+
+[class*="embedWrapper_"],
+[class*="embed_"],
+[class*="attachment_"],
+[class*="wrapperAudio_"],
+[class*="invite_"],
+[class*="tile_"],
+[class*="searchBar_"],
+[class*="searchBarComponent_"],
+[class*="card_"],
+[class*="reaction_"] {
+  background-color: rgba(20, 21, 36, 0.92) !important;
+  border-color: rgba(160, 165, 227, 0.18) !important;
+}
+
+[class*="buttonContainer_"] [class*="wrapper_"],
+[class*="toolbar_"] [class*="search_"] {
+  background-color: rgba(20, 21, 36, 0.90) !important;
+}
+
+pre > code,
+[class*="markup_"] code {
+  background: rgba(14, 15, 26, 0.86) !important;
+  border: 1px solid rgba(160, 165, 227, 0.16) !important;
+}
+
+/* Photos, videos, avatars, stickers, emojis stay 100% opaque */
+img,
+video,
+canvas,
+[class*="imageWrapper_"],
+[class*="avatar_"],
+[class*="mediaAttachmentsContainer_"] {
+  opacity: 1 !important;
+}
+
+/* Floating menus, popouts, modals, settings cards, and tooltips stay opaque */
+[role="menu"],
+[role="dialog"],
+[class*="menu_"],
+[class*="popout_"],
+[class*="userPopoutOuter_"],
+[class*="tooltip_"],
+[class*="modal_"],
+[class*="root_"][role="dialog"] {
+  background-color: rgba(20, 21, 36, 0.96) !important;
+  border-color: rgba(160, 165, 227, 0.22) !important;
+}
+
+/* Login page: hide opaque space illustration while keeping login card sharp */
+[class*="characterBackground_"] > svg,
+[class*="splashBackground_"] > img {
+  opacity: 0 !important;
+}
+
+[class*="authBox_"] {
+  background-color: rgba(18, 19, 32, 0.90) !important;
+  border: 1px solid rgba(160, 165, 227, 0.20) !important;
+}

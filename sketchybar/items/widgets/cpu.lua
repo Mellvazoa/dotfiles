@@ -263,33 +263,17 @@ for c = 0, 7 do
 end
 
 -- ── State & Click handlers ────────────────────────────────────────────────────
-local expanded = false
+local popup_launch = require("helpers.popup_launch")
 
-local function set_arrow(open)
-  cpu_toggle:set({
-    icon = { string = open and "⌄" or "›" }
-  })
+local function open_cpu_popup()
+  popup_launch.open(cpu_island, "cpu")
 end
 
-local function toggle_popup()
-  expanded = not expanded
-  set_arrow(expanded)
-  cpu_island:set({ popup = { drawing = expanded } })
-end
-
-cpu_toggle:subscribe("mouse.clicked", toggle_popup)
-cpu_graph:subscribe("mouse.clicked",  toggle_popup)
-cpu_icon:subscribe("mouse.clicked",   toggle_popup)
-cpu_label:subscribe("mouse.clicked",  toggle_popup)
-cpu_temp:subscribe("mouse.clicked",   toggle_popup)
-
-cpu_island:subscribe("mouse.exited.global", function()
-  if expanded then
-    expanded = false
-    set_arrow(false)
-    cpu_island:set({ popup = { drawing = false } })
-  end
-end)
+cpu_toggle:subscribe("mouse.clicked", open_cpu_popup)
+cpu_graph:subscribe("mouse.clicked",  open_cpu_popup)
+cpu_icon:subscribe("mouse.clicked",   open_cpu_popup)
+cpu_label:subscribe("mouse.clicked",  open_cpu_popup)
+cpu_temp:subscribe("mouse.clicked",   open_cpu_popup)
 
 local function render_cpu_compact()
   if compact_mode.is_compact then
@@ -323,12 +307,6 @@ cpu_graph:subscribe("cpu_update", function(env)
   })
   cpu_icon:set({ icon = { color = icon_color } })
   cpu_label:set({ label = { string = string.format("%02d%%", load), color = text_color } })
-  cpu_total_row:set({ label = string.format("%02d%%", load) })
-
-  for c = 0, 7 do
-    local v = math.max(0, math.min(100, load + (c % 3) * 4 - 4))
-    core_rows[c]:set({ label = { string = v .. "%" } })
-  end
 end)
 
 -- Temperature & Power update (from temp_load event provider)
@@ -348,12 +326,4 @@ cpu_temp:subscribe("temp_update", function(env)
     icon  = { color = icon_color },
     label = { string = t .. "°", color = color, padding_right = compact_mode.is_compact and 8 or 4 },
   })
-
-  cpu_temp_row:set({ label = t .. "°C" })
-  if env.gpu_temp then
-    gpu_temp_row:set({ label = env.gpu_temp .. "°C" })
-  end
-  if env.sys_power then
-    sys_pwr_row:set({ label = env.sys_power .. " W" })
-  end
 end)
