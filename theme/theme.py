@@ -141,6 +141,10 @@ def build_tokens(colors: dict[str, str], label: str, appearance: str = "dark") -
     inactive_tab_bg = bg1
     bell_border = c.get("bell_border") or orange
 
+    space_active_bg = blend(accent, island, 0.68 if is_light else 0.56)
+    space_hover_bg = blend(accent, island, 0.80 if is_light else 0.72)
+    space_occupied_bg = blend(accent, island, 0.90) if is_light else blend(bg2, island, 0.35)
+
     defaults_term = {
         0: bg1,
         1: red,
@@ -187,6 +191,9 @@ def build_tokens(colors: dict[str, str], label: str, appearance: str = "dark") -
         "inactive_tab_fg": inactive_tab_fg,
         "inactive_tab_bg": inactive_tab_bg,
         "bell_border": bell_border,
+        "space_active_bg": space_active_bg,
+        "space_hover_bg": space_hover_bg,
+        "space_occupied_bg": space_occupied_bg,
     }
 
     for i in range(16):

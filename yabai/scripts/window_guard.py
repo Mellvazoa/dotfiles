@@ -18,10 +18,55 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from smart_balance import adjust_windows, q, y
+from smart_balance import adjust_windows, needs_adjust, q, y
 
 GRID = "10:10:1:1:8:8"
 MARGIN = 6  # tolerated overflow in px
+LAUNCH_TARGET_FILE = "/tmp/yabai_launch_target.json"
+
+
+def apply_launch_target_space(info):
+    """If launcher recorded a target space for a freshly opened app window, enforce it."""
+    if not os.path.exists(LAUNCH_TARGET_FILE):
+        return info
+    try:
+        with open(LAUNCH_TARGET_FILE, "r", encoding="utf-8") as f:
+            target = json.load(f)
+    except Exception:
+        return info
+
+    ts = float(target.get("ts") or 0)
+    if (time.time() - ts) > 6.0:
+        try:
+            os.remove(LAUNCH_TARGET_FILE)
+        except OSError:
+            pass
+        return info
+
+    target_space = int(target.get("space") or 0)
+    target_app = (target.get("app") or "").strip().lower()
+    win_app = (info.get("app") or "").strip().lower()
+    before_ids = set(target.get("beforeIds") or [])
+
+    if target_space <= 0 or info["id"] in before_ids:
+        return info
+
+    # Match exact or prefix/substring app name (e.g. "Brave Browser" vs "Brave", "Zen" vs "Zen Browser")
+    if target_app and win_app and (
+        target_app == win_app or target_app in win_app or win_app in target_app
+    ):
+        if int(info.get("space") or 0) != target_space:
+            y("window", info["id"], "--space", target_space)
+            y("space", "--focus", target_space)
+            y("window", "--focus", info["id"])
+            updated = q("--windows", "--window", info["id"])
+            if updated:
+                info = updated
+        try:
+            os.remove(LAUNCH_TARGET_FILE)
+        except OSError:
+            pass
+    return info
 
 
 def float_center(wid):
@@ -75,6 +120,8 @@ def main():
     if not info:
         return
 
+    info = apply_launch_target_space(info)
+
     # Ignore non-standard / already floating dialog windows
     space = info["space"]
     space_wins = q("--windows", "--space", space) or []
@@ -90,7 +137,8 @@ def main():
     # Case 2: Tiled window created -> let yabai insert it into the BSP tree, then
     # run smart_balance so siblings resize cleanly and eliminate any overlaps.
     time.sleep(0.04)
-    adjust_windows(space)
+    if needs_adjust(space):
+        adjust_windows(space)
 
     # Check if any window still overflows due to hard macOS minimum window widths
     disp = (q("--displays", "--display") or {}).get("frame")

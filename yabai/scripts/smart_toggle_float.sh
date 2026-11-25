@@ -1,41 +1,42 @@
 #!/usr/bin/env python3
-"""Fast Alt+Space float toggle for yabai (direct UNIX socket)."""
-import os
-import sys
+"""Toggle the focused window and rebalance its space in a single transition."""
+import fcntl
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from smart_balance import adjust_windows, q, y
+import anim_client
 import smart_zoom
-
-GRID = "10:10:1:1:8:8"
+from smart_balance import adjust_windows, needs_adjust, q, y
 
 
 def main():
-    win = q("--windows", "--window")
-    if not win:
-        return
-
-    wid = win["id"]
-    space = win.get("space", 1)
-
-    state = smart_zoom.load(space)
-    if state and state.get("zoomed_id") == wid:
-        smart_zoom.unzoom(space, state)
-        win = q("--windows", "--window", wid) or win
-
-    if win.get("is-floating"):
-        # Float -> Tile into layout and fit all windows cleanly
-        y("window", wid, "--toggle", "float")
-        y("window", wid, "--sub-layer", "normal")
-        y("space", "--balance")
-        adjust_windows(space, equalize_scalable=True)
-    else:
-        # Tile -> Float and center, then rebalance remaining tiled windows
-        y("window", wid, "--toggle", "float")
-        y("window", wid, "--grid", GRID)
-        y("window", wid, "--sub-layer", "above")
-        y("space", "--balance")
-        adjust_windows(space)
+    with open(smart_zoom.LOCK, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        win = q("--windows", "--window")
+        if not win:
+            return
+        wid, space = win["id"], win["space"]
+        began = anim_client.begin(space)
+        try:
+            state = smart_zoom.load(space)
+            if state:
+                smart_zoom.unzoom(space, state, animate=False)
+            elif win.get("has-fullscreen-zoom"):
+                y("window", wid, "--toggle", "zoom-fullscreen")
+            ok, _ = y("window", wid, "--toggle", "float")
+            if not ok:
+                return
+            if win["is-floating"]:
+                y("window", wid, "--sub-layer", "normal")
+            else:
+                y("window", wid, "--grid", "10:10:1:1:8:8")
+                y("window", wid, "--sub-layer", "above")
+            # With auto_balance on, inserting/removing the node already balanced this tree.
+            if y("config", "--space", space, "auto_balance")[1] != "on":
+                y("space", space, "--balance")
+            if needs_adjust(space):
+                adjust_windows(space, equalize_scalable=win["is-floating"])
+        finally:
+            if began:
+                anim_client.commit()
 
 
 if __name__ == "__main__":

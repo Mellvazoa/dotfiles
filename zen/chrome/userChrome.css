@@ -5,7 +5,7 @@
   --zen-main-browser-background: transparent !important;
   --zen-main-browser-background-toolbar: transparent !important;
   --zen-transparent-browser-background: transparent !important;
-  --zen-urlbar-bg: rgba(34, 34, 38, 0.44) !important;
+  --zen-urlbar-bg: rgba(34, 34, 38, 0.30) !important;
   --zen-sidebar-width: 52px;
 }
 
@@ -34,12 +34,12 @@
   box-shadow: none !important;
 }
 
-/* Gentle smoky veil so bright wallpapers still feel deeply frosted like the reference */
+/* Light tint over the native macOS window material. */
 #zen-browser-background::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: rgba(14, 14, 18, 0.16);
+  background: rgba(14, 14, 18, 0.05);
   pointer-events: none;
 }
 
@@ -83,8 +83,8 @@
 }
 
 #urlbar:not([breakout-extend], [open]) > :is(#urlbar-background, .urlbar-background) {
-  background: rgba(34, 34, 38, 0.44) !important;
-  background-color: rgba(34, 34, 38, 0.44) !important;
+  background: rgba(34, 34, 38, 0.30) !important;
+  background-color: rgba(34, 34, 38, 0.30) !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
   border-radius: 8px !important;
   box-shadow: none !important;
@@ -99,7 +99,7 @@
 #urlbar:is([breakout-extend], [open]) > :is(#urlbar-background, .urlbar-background) {
   background: rgba(20, 20, 24, 0.92) !important;
   background-color: rgba(20, 20, 24, 0.92) !important;
-  backdrop-filter: blur(24px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 10px !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;

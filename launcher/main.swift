@@ -350,11 +350,14 @@ final class LauncherView: NSView, NSTextFieldDelegate {
     private var rowPool: [LaunchResultRow] = []
     private var iconCache: [String: NSImage] = [:]
     private var selectedIndex = 0
+    private var lastKeyboardMouseLocation: NSPoint?
     private var maxDisplayRows = 16
 
     private var scrollTopConstraint: NSLayoutConstraint!
 
     var onRequestClose: (() -> Void)?
+    var onLaunchStarted: (() -> Void)?
+    var preferredTargetSpace: Int = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -592,6 +595,7 @@ final class LauncherView: NSView, NSTextFieldDelegate {
         let matches = index.search(query, in: allEntries)
         visibleEntries = Array(matches.prefix(maxDisplayRows))
         selectedIndex = 0
+        lastKeyboardMouseLocation = nil
 
         countLabel.stringValue = "\(matches.count)"
 
@@ -623,9 +627,17 @@ final class LauncherView: NSView, NSTextFieldDelegate {
                 row.isHidden = false
                 row.configure(entry: entry, icon: iconFor(entry))
                 row.onHover = { [weak self] in
-                    guard let self = self, self.selectedIndex != i else { return }
+                    guard let self = self else { return }
+                    if let lockPt = self.lastKeyboardMouseLocation {
+                        let cur = NSEvent.mouseLocation
+                        if hypot(cur.x - lockPt.x, cur.y - lockPt.y) < 3.0 {
+                            return
+                        }
+                        self.lastKeyboardMouseLocation = nil
+                    }
+                    guard self.selectedIndex != i else { return }
                     self.selectedIndex = i
-                    self.refreshSelection()
+                    self.refreshSelection(scrollToTarget: false)
                 }
                 row.onClick = { [weak self] in
                     self?.launch(entry)
@@ -634,24 +646,90 @@ final class LauncherView: NSView, NSTextFieldDelegate {
                 row.isHidden = true
             }
         }
-        refreshSelection()
+        refreshSelection(scrollToTarget: true)
     }
 
-    private func refreshSelection() {
+    private func refreshSelection(scrollToTarget: Bool = true) {
         for (i, row) in rowPool.enumerated() where !row.isHidden {
             row.isSelected = (i == selectedIndex)
         }
-        if selectedIndex >= 0 && selectedIndex < visibleEntries.count && selectedIndex < rowPool.count {
-            let target = rowPool[selectedIndex]
-            if !scrollView.documentVisibleRect.contains(target.frame) {
-                target.scrollToVisible(target.bounds)
-            }
+        guard scrollToTarget,
+              selectedIndex >= 0,
+              selectedIndex < visibleEntries.count,
+              selectedIndex < rowPool.count else { return }
+
+        // listDoc is flipped (top-down) while listStack is unflipped (bottom-up),
+        // so convert the target row bounds explicitly into listDoc coordinates.
+        listDoc.layoutSubtreeIfNeeded()
+        let target = rowPool[selectedIndex]
+        let rectInDoc = listDoc.convert(target.bounds, from: target)
+        let clip = scrollView.contentView
+        var origin = clip.bounds.origin
+        let visH = clip.bounds.height
+        let maxY = max(0, listDoc.bounds.height - visH)
+        let topPad: CGFloat = 2
+        let bottomPad: CGFloat = 4
+
+        if selectedIndex == 0 {
+            origin.y = 0
+        } else if rectInDoc.minY < origin.y + topPad {
+            origin.y = max(0, rectInDoc.minY - topPad)
+        } else if rectInDoc.maxY > origin.y + visH - bottomPad {
+            origin.y = min(maxY, rectInDoc.maxY - visH + bottomPad)
+        }
+
+        if abs(origin.y - clip.bounds.origin.y) > 0.5 {
+            clip.setBoundsOrigin(origin)
+            scrollView.reflectScrolledClipView(clip)
         }
     }
 
     private func launchSelected() {
         guard !visibleEntries.isEmpty, selectedIndex < visibleEntries.count else { return }
         launch(visibleEntries[selectedIndex])
+    }
+
+    private func queryYabaiJSON(_ args: [String]) -> Any? {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/yabai")
+        proc.arguments = args
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        do { try proc.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        return try? JSONSerialization.jsonObject(with: data, options: [])
+    }
+
+    private func runYabaiFireAndForget(_ args: [String]) {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/yabai")
+        proc.arguments = args
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        try? proc.run()
+        proc.waitUntilExit()
+    }
+
+    private func writeLaunchTargetMarker(appName: String, bundleId: String, space: Int, beforeIds: [Int]) {
+        guard space > 0 else { return }
+        let payload: [String: Any] = [
+            "app": appName,
+            "bundleId": bundleId,
+            "space": space,
+            "ts": Date().timeIntervalSince1970,
+            "beforeIds": beforeIds,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: []) {
+            try? data.write(to: URL(fileURLWithPath: "/tmp/yabai_launch_target.json"), options: .atomic)
+        }
+    }
+
+    private func appNameMatches(_ winApp: String, targetApp: String) -> Bool {
+        let a = winApp.lowercased()
+        let b = targetApp.lowercased()
+        return a == b || a.contains(b) || b.contains(a)
     }
 
     private func launch(_ entry: LaunchEntry) {
@@ -661,14 +739,154 @@ final class LauncherView: NSView, NSTextFieldDelegate {
             onRequestClose?()
             return
         }
+
         let url = URL(fileURLWithPath: entry.path)
-        onRequestClose?()
-        if entry.kind == .app {
-            let cfg = NSWorkspace.OpenConfiguration()
-            cfg.activates = true
-            NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, _ in }
-        } else {
+        guard entry.kind == .app else {
+            onRequestClose?()
             NSWorkspace.shared.open(url)
+            return
+        }
+
+        // Hide the launcher panel immediately, but keep the process alive briefly so
+        // macOS doesn't bounce focus to a different Space's last active app mid-launch.
+        cleanupPidFile()
+        onLaunchStarted?()
+
+        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+            guard let self = self else { return }
+
+            let bundle = Bundle(url: url)
+            let bundleId = bundle?.bundleIdentifier ?? ""
+            let appName = url.deletingPathExtension().lastPathComponent
+            let lowerId = bundleId.lowercased()
+            let lowerName = appName.lowercased()
+
+            var targetSpace = self.preferredTargetSpace
+            if targetSpace <= 0,
+               let spDict = self.queryYabaiJSON(["-m", "query", "--spaces", "--space"]) as? [String: Any],
+               let idx = spDict["index"] as? Int {
+                targetSpace = idx
+            }
+
+            let allWins = (self.queryYabaiJSON(["-m", "query", "--windows"]) as? [[String: Any]]) ?? []
+            var beforeIds: [Int] = []
+            var hasVisibleWindowOnTargetSpace = false
+            for w in allWins {
+                guard let wid = w["id"] as? Int else { continue }
+                beforeIds.append(wid)
+                let wApp = (w["app"] as? String) ?? ""
+                let wSpace = (w["space"] as? Int) ?? 0
+                let isMin = (w["is-minimized"] as? Bool) ?? false
+                let isHid = (w["is-hidden"] as? Bool) ?? false
+                if !isMin && !isHid && wSpace == targetSpace && self.appNameMatches(wApp, targetApp: appName) {
+                    hasVisibleWindowOnTargetSpace = true
+                }
+            }
+
+            self.writeLaunchTargetMarker(
+                appName: appName,
+                bundleId: bundleId,
+                space: targetSpace,
+                beforeIds: beforeIds
+            )
+
+            let runningApps = !bundleId.isEmpty
+                ? NSRunningApplication.runningApplications(withBundleIdentifier: bundleId)
+                : []
+            let alreadyRunning = !runningApps.isEmpty
+
+            let isGeckoBrowser = lowerId.contains("zen") || lowerId.contains("firefox")
+                || lowerId.contains("librewolf") || lowerId.contains("floorp")
+                || lowerName == "zen" || lowerName == "zen browser" || lowerName == "firefox"
+            let isChromiumOrIDE = lowerId.contains("brave") || lowerId.contains("chrome")
+                || lowerId.contains("chromium") || lowerId.contains("arc")
+                || lowerId.contains("vivaldi") || lowerId.contains("edge")
+                || lowerId.contains("opera") || lowerId.contains("antigravity")
+                || lowerId.contains("vscode") || lowerId.contains("cursor")
+                || lowerId.contains("obsidian")
+            let isTerminal = lowerId.contains("kitty") || lowerId.contains("alacritty")
+                || lowerId.contains("wezterm") || lowerId.contains("ghostty")
+                || lowerId == "com.apple.terminal" || lowerId.contains("iterm")
+
+            var expectNewWindow = !alreadyRunning
+
+            if alreadyRunning && !hasVisibleWindowOnTargetSpace && targetSpace > 0 {
+                if isGeckoBrowser, let execURL = bundle?.executableURL {
+                    expectNewWindow = true
+                    let proc = Process()
+                    proc.executableURL = execURL
+                    proc.arguments = lowerName.contains("zen") || lowerId.contains("zen")
+                        ? ["--blank-window"]
+                        : ["--new-window", "about:newtab"]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else if isChromiumOrIDE {
+                    expectNewWindow = true
+                    let proc = Process()
+                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                    proc.arguments = ["-n", "-a", entry.path, "--args", "--new-window"]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else if isTerminal {
+                    expectNewWindow = true
+                    let proc = Process()
+                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                    proc.arguments = ["-n", "-a", entry.path]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else {
+                    DispatchQueue.main.async {
+                        let cfg = NSWorkspace.OpenConfiguration()
+                        cfg.activates = true
+                        NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, _ in }
+                    }
+                }
+            } else {
+                DispatchQueue.main.async {
+                    let cfg = NSWorkspace.OpenConfiguration()
+                    cfg.activates = true
+                    NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, _ in }
+                }
+            }
+
+            // Watch briefly for the newly created window and ensure it stays on targetSpace
+            if expectNewWindow && targetSpace > 0 {
+                let beforeSet = Set(beforeIds)
+                let deadline = Date().addingTimeInterval(2.4)
+                var fixedWindow = false
+                while Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.06)
+                    let curWins = (self.queryYabaiJSON(["-m", "query", "--windows"]) as? [[String: Any]]) ?? []
+                    if let newWin = curWins.first(where: { w in
+                        guard let wid = w["id"] as? Int, !beforeSet.contains(wid) else { return false }
+                        let wApp = (w["app"] as? String) ?? ""
+                        let isMin = (w["is-minimized"] as? Bool) ?? false
+                        return !isMin && self.appNameMatches(wApp, targetApp: appName)
+                    }), let wid = newWin["id"] as? Int {
+                        let wSpace = (newWin["space"] as? Int) ?? 0
+                        if wSpace != targetSpace {
+                            self.runYabaiFireAndForget(["-m", "window", "\(wid)", "--space", "\(targetSpace)"])
+                        }
+                        self.runYabaiFireAndForget(["-m", "space", "--focus", "\(targetSpace)"])
+                        self.runYabaiFireAndForget(["-m", "window", "--focus", "\(wid)"])
+                        fixedWindow = true
+                        break
+                    }
+                }
+                if !fixedWindow {
+                    // Ensure space focus stays on targetSpace if macOS auto-swooshed mid-launch
+                    self.runYabaiFireAndForget(["-m", "space", "--focus", "\(targetSpace)"])
+                }
+            } else {
+                Thread.sleep(forTimeInterval: 0.12)
+            }
+
+            DispatchQueue.main.async {
+                NSApp.terminate(nil)
+            }
         }
     }
 
@@ -729,8 +947,9 @@ final class LauncherView: NSView, NSTextFieldDelegate {
     private func moveSelection(_ delta: Int) {
         let n = visibleEntries.count
         guard n > 0 else { return }
+        lastKeyboardMouseLocation = NSEvent.mouseLocation
         selectedIndex = (selectedIndex + delta + n) % n
-        refreshSelection()
+        refreshSelection(scrollToTarget: true)
     }
 }
 
@@ -796,7 +1015,34 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate {
         launcherView.onRequestClose = { [weak self] in
             self?.closeAndExit()
         }
+        launcherView.onLaunchStarted = { [weak self] in
+            guard let self = self, !self.isClosing else { return }
+            self.isClosing = true
+            if let mon = self.globalMouseMonitor {
+                NSEvent.removeMonitor(mon)
+                self.globalMouseMonitor = nil
+            }
+            self.panel.orderOut(nil)
+        }
         panel.contentView = launcherView
+
+        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/yabai")
+            proc.arguments = ["-m", "query", "--spaces", "--space"]
+            let pipe = Pipe()
+            proc.standardOutput = pipe
+            proc.standardError = FileHandle.nullDevice
+            try? proc.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            proc.waitUntilExit()
+            if let obj = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+               let idx = obj["index"] as? Int {
+                DispatchQueue.main.async {
+                    self?.launcherView?.preferredTargetSpace = idx
+                }
+            }
+        }
 
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)

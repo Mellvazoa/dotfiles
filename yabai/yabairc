@@ -22,6 +22,9 @@ while [ "$SPACES_COUNT" -lt 4 ]; do
   SPACES_COUNT=$((SPACES_COUNT + 1))
 done
 
+# Ускоряем внутренние Cocoa resize-анимации, чтобы они не конфликтовали с тайлингом
+defaults write NSGlobalDomain NSWindowResizeTime -float 0.001
+
 # ── Основные настройки yabai ───────────────────────────────────────────────────
 yabai -m config external_bar               all:40:0       \
                 menubar_opacity            0.0            \
@@ -95,6 +98,12 @@ nohup "$HOME/.local/bin/tg_music" >/dev/null 2>&1 &
 killall menu_guard 2>/dev/null || true
 if [ -x "$HOME/.local/bin/menu_guard" ]; then
   nohup "$HOME/.local/bin/menu_guard" >/dev/null 2>&1 &
+fi
+
+animator="$HOME/.config/yabai/bin/win_animd"
+if [ -x "$animator" ]; then
+  launchctl remove com.arona.win-animd 2>/dev/null || true
+  launchctl submit -l com.arona.win-animd -- "$animator" --daemon
 fi
 
 echo "yabai configuration loaded.."

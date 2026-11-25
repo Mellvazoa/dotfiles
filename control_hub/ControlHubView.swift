@@ -68,6 +68,7 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
     private var filteredBT: [BTDeviceInfo] = []
     private var airDropMode: AirDropMode = .contactsOnly
     private var selectedIndex: Int = 0
+    private var lastKeyboardMouseLocation: NSPoint?
     private var isScanningWiFi = false
     private var scanGeneration = 0
     private var connectGeneration = 0
@@ -144,16 +145,30 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         telemetryWrap.layer?.borderColor = theme.borderSubtle.cgColor
         addSubview(telemetryWrap)
 
+        let dot1 = NSTextField(labelWithString: "•")
+        let dot2 = NSTextField(labelWithString: "•")
+        let dot3 = NSTextField(labelWithString: "•")
         for lbl in [pingChip, bandChip, ipChip, vpnChip] {
             lbl.font = BarTheme.monoFont(size: 10.0, weight: .semibold)
             lbl.maximumNumberOfLines = 1
             lbl.usesSingleLineMode = true
             lbl.textColor = theme.textMuted
+            lbl.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
-        let telStack = NSStackView(views: [pingChip, bandChip, ipChip, vpnChip])
+        ipChip.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        ipChip.lineBreakMode = .byTruncatingMiddle
+        for sep in [dot1, dot2, dot3] {
+            sep.font = BarTheme.monoFont(size: 9.0, weight: .regular)
+            sep.textColor = theme.textMuted.withAlphaComponent(0.50)
+            sep.maximumNumberOfLines = 1
+            sep.usesSingleLineMode = true
+            sep.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
+        let telStack = NSStackView(views: [pingChip, dot1, bandChip, dot2, ipChip, dot3, vpnChip])
         telStack.translatesAutoresizingMaskIntoConstraints = false
         telStack.orientation = .horizontal
-        telStack.distribution = .equalSpacing
+        telStack.distribution = .fill
+        telStack.spacing = 8
         telStack.alignment = .centerY
         telemetryWrap.addSubview(telStack)
 
@@ -292,9 +307,10 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
             telemetryWrap.topAnchor.constraint(equalTo: tabRow.bottomAnchor, constant: 8),
             telemetryWrap.heightAnchor.constraint(equalToConstant: 24),
 
-            telStack.leadingAnchor.constraint(equalTo: telemetryWrap.leadingAnchor, constant: 10),
-            telStack.trailingAnchor.constraint(equalTo: telemetryWrap.trailingAnchor, constant: -10),
-            telStack.centerYAnchor.constraint(equalTo: telemetryWrap.centerYAnchor),
+            telStack.centerXAnchor.constraint(equalTo: telemetryWrap.centerXAnchor),
+            telStack.leadingAnchor.constraint(greaterThanOrEqualTo: telemetryWrap.leadingAnchor, constant: 10),
+            telStack.trailingAnchor.constraint(lessThanOrEqualTo: telemetryWrap.trailingAnchor, constant: -10),
+            telStack.centerYAnchor.constraint(equalTo: telemetryWrap.centerYAnchor, constant: -0.5),
 
             sectionTitle.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             sectionTitle.topAnchor.constraint(equalTo: telemetryWrap.bottomAnchor, constant: 10),
@@ -815,23 +831,51 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
     }
 
     private func updateSelection(to idx: Int) {
+        if let lockPt = lastKeyboardMouseLocation {
+            let cur = NSEvent.mouseLocation
+            if hypot(cur.x - lockPt.x, cur.y - lockPt.y) < 3.0 {
+                return
+            }
+            lastKeyboardMouseLocation = nil
+        }
         let count = visibleRowCount()
         guard idx >= 0 && idx < count && selectedIndex != idx else { return }
         selectedIndex = idx
-        refreshSelection()
+        refreshSelection(scrollToTarget: false)
     }
 
-    private func refreshSelection() {
+    private func refreshSelection(scrollToTarget: Bool = true) {
         let count = visibleRowCount()
         for (idx, row) in listRowViews.enumerated() where idx < count && !row.isHidden {
             row.isSelected = (idx == selectedIndex)
         }
-        if selectedIndex >= 0 && selectedIndex < count && selectedIndex < listRowViews.count {
-            let target = listRowViews[selectedIndex]
-            let vis = scrollView.documentVisibleRect
-            if !vis.contains(target.frame) {
-                target.scrollToVisible(target.bounds)
-            }
+        guard scrollToTarget,
+              selectedIndex >= 0,
+              selectedIndex < count,
+              selectedIndex < listRowViews.count else { return }
+
+        // listDoc is flipped (top-down) while listStack is unflipped (bottom-up).
+        listDoc.layoutSubtreeIfNeeded()
+        let target = listRowViews[selectedIndex]
+        let rectInDoc = listDoc.convert(target.bounds, from: target)
+        let clip = scrollView.contentView
+        var origin = clip.bounds.origin
+        let visH = clip.bounds.height
+        let maxY = max(0, listDoc.bounds.height - visH)
+        let topPad: CGFloat = 2
+        let bottomPad: CGFloat = 4
+
+        if selectedIndex == 0 {
+            origin.y = 0
+        } else if rectInDoc.minY < origin.y + topPad {
+            origin.y = max(0, rectInDoc.minY - topPad)
+        } else if rectInDoc.maxY > origin.y + visH - bottomPad {
+            origin.y = min(maxY, rectInDoc.maxY - visH + bottomPad)
+        }
+
+        if abs(origin.y - clip.bounds.origin.y) > 0.5 {
+            clip.setBoundsOrigin(origin)
+            scrollView.reflectScrolledClipView(clip)
         }
     }
 
@@ -1119,8 +1163,9 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
     private func moveSelection(delta: Int) {
         let count = visibleRowCount()
         guard count > 0 else { return }
+        lastKeyboardMouseLocation = NSEvent.mouseLocation
         selectedIndex = (selectedIndex + delta + count) % count
-        refreshSelection()
+        refreshSelection(scrollToTarget: true)
     }
 
     private func cycleTab(delta: Int) {

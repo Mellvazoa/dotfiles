@@ -51,7 +51,13 @@ chmod +x "$DOTFILES_DIR"/sketchybar/helpers/net_info.py 2>/dev/null || true
 chmod +x "$DOTFILES_DIR"/sketchybar/sketchybarrc 2>/dev/null || true
 chmod +x "$DOTFILES_DIR"/borders/bordersrc 2>/dev/null || true
 
-# 3. Build sketchybar C helpers if needed
+# 2.5 Build yabai native smooth window animator
+if [ -d "$DOTFILES_DIR/yabai" ] && [ -f "$DOTFILES_DIR/yabai/Makefile" ]; then
+    echo "[*] Compiling yabai window animator..."
+    (cd "$DOTFILES_DIR/yabai" && make)
+fi
+
+# 3. Make sketchybar C helpers if needed
 if [ -d "$DOTFILES_DIR/sketchybar/helpers" ]; then
     echo "[*] Compiling Sketchybar helper binaries..."
     (cd "$DOTFILES_DIR/sketchybar/helpers" && make clean && make)

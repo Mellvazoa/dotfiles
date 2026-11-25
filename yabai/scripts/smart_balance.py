@@ -89,20 +89,23 @@ def get_constrained_min_w(app_name):
 
 def restore_opacities_and_layers(windows):
     """Guarantees no tiled window remains stuck at 0.001 opacity or wrong sub-layer."""
+    import anim_client
+    animating = anim_client.is_animating()
     for w in windows:
         if w.get("is-minimized") or w.get("app") in ("wallpaper_gallery", "tg_music"):
             continue
         wid = w.get("id")
-        op = w.get("opacity", 1.0)
-        if op < 0.2:
-            app = w.get("app", "")
-            if app == "Telegram":
-                target_op = "0.85"
-            elif any(b in app for b in ["Brave", "Chrome", "Safari", "Arc", "Zen", "Firefox", "Vivaldi", "Edge"]):
-                target_op = "0.78"
-            else:
-                target_op = "1.0"
-            y("window", wid, "--opacity", target_op)
+        if not animating:
+            op = w.get("opacity", 1.0)
+            if op < 0.2:
+                app = w.get("app", "")
+                if app == "Telegram":
+                    target_op = "0.85"
+                elif any(b in app for b in ["Brave", "Chrome", "Safari", "Arc", "Zen", "Firefox", "Vivaldi", "Edge"]):
+                    target_op = "0.78"
+                else:
+                    target_op = "1.0"
+                y("window", wid, "--opacity", target_op)
         if not w.get("is-floating") and w.get("sub-layer") != "normal":
             y("window", wid, "--sub-layer", "normal")
 
@@ -346,12 +349,66 @@ def adjust_windows(space_idx=None, equalize_scalable=False):
         pass
 
 
-def balance():
-    # 1. Equalize all BSP splits 50/50 first
-    y("space", "--balance")
-    # 2. Adjust pairs containing constrained apps and eliminate any overlap/overflow
-    adjust_windows(equalize_scalable=True)
+def needs_adjust(space_idx=None):
+    """Returns True only when a tiled window needs constrained sizing, overlap fix, or edge clamping."""
+    import anim_client
+    animating = anim_client.is_animating()
+
+    if space_idx is None:
+        space = q("--spaces", "--space") or {}
+        space_idx = space.get("index", 1)
+
+    display = q("--displays", "--display") or {}
+    disp_frame = display.get("frame", {"x": 0, "y": 0, "w": 1470, "h": 956})
+    usable_right = disp_frame["x"] + disp_frame["w"] - 2
+    usable_bottom = disp_frame["y"] + disp_frame["h"] - 8
+
+    windows = q("--windows", "--space", space_idx) or []
+    visible = [
+        w for w in windows
+        if w.get("is-visible") and not w.get("is-minimized") and not w.get("is-floating") and not w.get("has-fullscreen-zoom")
+    ]
+    if not visible:
+        return False
+
+    for w in visible:
+        if get_constrained_min_w(w.get("app")) is not None:
+            return True
+        f = w["frame"]
+        if (f["x"] + f["w"]) > (usable_right + 4) or (f["y"] + f["h"]) > (usable_bottom + 6):
+            return True
+        if not animating and (w.get("opacity", 1.0) < 0.2 or w.get("sub-layer") != "normal"):
+            return True
+
+    for a, b in find_horizontal_pairs(visible):
+        if (a["frame"]["x"] + a["frame"]["w"]) - b["frame"]["x"] > 2:
+            return True
+
+    return False
+
+
+def balance(animate=True):
+    import anim_client
+    space = (q("--spaces", "--space") or {}).get("index", 1)
+    began = animate and anim_client.begin(space)
+    try:
+        # 1. Equalize all BSP splits 50/50 first
+        y("space", "--balance")
+        # 2. Adjust pairs containing constrained apps and eliminate any overlap/overflow
+        adjust_windows(space, equalize_scalable=True)
+    except Exception:
+        if began:
+            anim_client.abort()
+        raise
+    if began:
+        anim_client.commit(duration_ms=190.0)
 
 
 if __name__ == "__main__":
-    balance()
+    import sys
+    if "--no-anim" in sys.argv:
+        space = (q("--spaces", "--space") or {}).get("index", 1)
+        if needs_adjust(space):
+            adjust_windows(space, equalize_scalable=True)
+    else:
+        balance(animate=True)

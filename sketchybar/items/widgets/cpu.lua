@@ -78,7 +78,7 @@ local cpu_label = sbar.add("item", "widgets.cpu.label", {
   padding_right = 0,
 })
 
--- 4. CPU icon
+-- 4. CPU icon (far left)
 local cpu_icon = sbar.add("item", "widgets.cpu.icon", {
   position = "right",
   icon = {
@@ -89,7 +89,7 @@ local cpu_icon = sbar.add("item", "widgets.cpu.icon", {
       size   = 12.0,
     },
     color         = colors.lavender,
-    padding_left  = 6,
+    padding_left  = 8,
     padding_right = 2,
   },
   label         = { drawing = false },
@@ -97,28 +97,9 @@ local cpu_icon = sbar.add("item", "widgets.cpu.icon", {
   padding_right = 0,
 })
 
--- 5. Expand/collapse arrow button (far left)
-local cpu_toggle = sbar.add("item", "widgets.cpu.toggle", {
-  position = "right",
-  icon = {
-    string        = "›",
-    font          = {
-      family = settings.font.text,
-      style  = settings.font.style_map["Bold"],
-      size   = 13.0,
-    },
-    color         = colors.grey,
-    padding_left  = 2,
-    padding_right = 6,
-  },
-  label         = { drawing = false },
-  padding_left  = 0,
-  padding_right = 0,
-})
-
--- Main island bracket: toggle | icon | label | temp | graph
+-- Main island bracket: icon | label | temp | graph
 local cpu_island = island(
-  { cpu_graph.name, cpu_temp.name, cpu_label.name, cpu_icon.name, cpu_toggle.name },
+  { cpu_graph.name, cpu_temp.name, cpu_label.name, cpu_icon.name },
   "widgets.cpu.island",
   { popup = { align = "center" } }
 )
@@ -269,7 +250,6 @@ local function open_cpu_popup()
   popup_launch.open(cpu_island, "cpu")
 end
 
-cpu_toggle:subscribe("mouse.clicked", open_cpu_popup)
 cpu_graph:subscribe("mouse.clicked",  open_cpu_popup)
 cpu_icon:subscribe("mouse.clicked",   open_cpu_popup)
 cpu_label:subscribe("mouse.clicked",  open_cpu_popup)

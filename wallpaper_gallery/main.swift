@@ -1,4 +1,7 @@
 import AppKit
+import CoreAudio
+import CoreMedia
+import ScreenCaptureKit
 import WebKit
 import Metal
 import QuartzCore
@@ -1061,10 +1064,176 @@ class DesktopCavaView: NSView {
     }
 }
 
+@available(macOS 13.0, *)
+private final class SystemAudioTap: NSObject, SCStreamOutput {
+    private var stream: SCStream?
+    private let audioQueue = DispatchQueue(label: "com.arona.desktopcava.scaudio", qos: .userInteractive)
+    private let fifoPath: String
+    private var fifoFd: Int32 = -1
+    private let fdLock = NSLock()
+    private var isStopping = false
+
+    let sampleRate: Int = 48000
+    let channels: Int = 2
+
+    init(fifoPath: String) {
+        self.fifoPath = fifoPath
+        super.init()
+    }
+
+    var format: (sampleRate: Int, channels: Int) {
+        (sampleRate, channels)
+    }
+
+    func start() -> Bool {
+        unlink(fifoPath)
+        guard mkfifo(fifoPath, 0o600) == 0 else { return false }
+        isStopping = false
+
+        Task { [weak self] in
+            guard let self = self else { return }
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+                guard !self.isStopping, let display = content.displays.first else { return }
+                let filter = SCContentFilter(display: display, excludingWindows: [])
+                let cfg = SCStreamConfiguration()
+                cfg.capturesAudio = true
+                cfg.excludesCurrentProcessAudio = true
+                cfg.sampleRate = self.sampleRate
+                cfg.channelCount = self.channels
+                cfg.width = 2
+                cfg.height = 2
+                cfg.minimumFrameInterval = CMTime(value: 1, timescale: 2)
+
+                let scStream = SCStream(filter: filter, configuration: cfg, delegate: nil)
+                try scStream.addStreamOutput(self, type: .audio, sampleHandlerQueue: self.audioQueue)
+                try await scStream.startCapture()
+                if self.isStopping {
+                    try? await scStream.stopCapture()
+                } else {
+                    self.stream = scStream
+                }
+            } catch {
+                NSLog("SystemAudioTap SCStream error: %@", "\(error)")
+            }
+        }
+        return true
+    }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .audio, !isStopping else { return }
+
+        fdLock.lock()
+        if fifoFd < 0 {
+            fifoFd = open(fifoPath, O_WRONLY | O_NONBLOCK)
+        }
+        let fd = fifoFd
+        fdLock.unlock()
+        guard fd >= 0 else { return }
+
+        var blockBuffer: CMBlockBuffer?
+        var ablSizeNeeded: Int = 0
+        CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            sampleBuffer,
+            bufferListSizeNeededOut: &ablSizeNeeded,
+            bufferListOut: nil,
+            bufferListSize: 0,
+            blockBufferAllocator: nil,
+            blockBufferMemoryAllocator: nil,
+            flags: 0,
+            blockBufferOut: nil
+        )
+        guard ablSizeNeeded > 0 else { return }
+
+        let rawABL = UnsafeMutableRawPointer.allocate(
+            byteCount: ablSizeNeeded,
+            alignment: MemoryLayout<AudioBufferList>.alignment
+        )
+        defer { rawABL.deallocate() }
+        let ablPtr = rawABL.assumingMemoryBound(to: AudioBufferList.self)
+
+        let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            sampleBuffer,
+            bufferListSizeNeededOut: nil,
+            bufferListOut: ablPtr,
+            bufferListSize: ablSizeNeeded,
+            blockBufferAllocator: kCFAllocatorDefault,
+            blockBufferMemoryAllocator: kCFAllocatorDefault,
+            flags: kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,
+            blockBufferOut: &blockBuffer
+        )
+        guard status == noErr else { return }
+
+        let buffers = UnsafeMutableAudioBufferListPointer(ablPtr)
+        guard !buffers.isEmpty else { return }
+
+        var pcmBytes: [Int16] = []
+        if buffers.count >= 2 {
+            // Non-interleaved Float32 (L in buffers[0], R in buffers[1])
+            let frameCount = Int(buffers[0].mDataByteSize) / MemoryLayout<Float>.size
+            guard let lPtr = buffers[0].mData?.assumingMemoryBound(to: Float.self),
+                  let rPtr = buffers[1].mData?.assumingMemoryBound(to: Float.self) else { return }
+            pcmBytes.reserveCapacity(frameCount * 2)
+            for i in 0..<frameCount {
+                let sl = max(-1.0, min(1.0, lPtr[i]))
+                let sr = max(-1.0, min(1.0, rPtr[i]))
+                pcmBytes.append(Int16(sl * 32767.0))
+                pcmBytes.append(Int16(sr * 32767.0))
+            }
+        } else if let buf = buffers.first, let ptr = buf.mData?.assumingMemoryBound(to: Float.self) {
+            let sampleCount = Int(buf.mDataByteSize) / MemoryLayout<Float>.size
+            pcmBytes.reserveCapacity(sampleCount)
+            for i in 0..<sampleCount {
+                let s = max(-1.0, min(1.0, ptr[i]))
+                pcmBytes.append(Int16(s * 32767.0))
+            }
+        }
+
+        if !pcmBytes.isEmpty {
+            pcmBytes.withUnsafeBytes { raw in
+                if let base = raw.baseAddress {
+                    let res = write(fd, base, raw.count)
+                    if res < 0 && errno == EPIPE {
+                        fdLock.lock()
+                        if fifoFd == fd {
+                            close(fifoFd)
+                            fifoFd = -1
+                        }
+                        fdLock.unlock()
+                    }
+                }
+            }
+        }
+    }
+
+    func stop() {
+        isStopping = true
+        let activeStream = stream
+        stream = nil
+        if let s = activeStream {
+            Task {
+                try? await s.stopCapture()
+            }
+        }
+        fdLock.lock()
+        if fifoFd >= 0 {
+            close(fifoFd)
+            fifoFd = -1
+        }
+        fdLock.unlock()
+        unlink(fifoPath)
+    }
+
+    deinit {
+        stop()
+    }
+}
+
 class DesktopCavaWindow: NSPanel {
     let cavaView = DesktopCavaView()
     private var cavaProcess: Process?
     private var outputPipe: Pipe?
+    private var audioTapObj: AnyObject?
     private var lineBuffer = Data()
     private var isGalleryOpen = false
     private var isDesktopUncovered = false
@@ -1077,6 +1246,10 @@ class DesktopCavaWindow: NSPanel {
 
     private static var confPath: String {
         return "/tmp/wallpaper_desktop_cava.conf"
+    }
+
+    private static var fifoPath: String {
+        return "/tmp/wallpaper_desktop_cava.fifo"
     }
 
     init() {
@@ -1179,16 +1352,32 @@ class DesktopCavaWindow: NSPanel {
         }
     }
 
-    private func ensureCavaConfig() {
+    private func ensureCavaConfig(fifoMode: Bool, sampleRate: Int = 48000, channels: Int = 2) {
+        let inputSection: String
+        if fifoMode {
+            inputSection = """
+            [input]
+            method = fifo
+            source = \(DesktopCavaWindow.fifoPath)
+            sample_rate = \(sampleRate)
+            sample_bits = 16
+            channels = \(channels)
+            """
+        } else {
+            inputSection = """
+            [input]
+            method = coreaudio
+            source = "BlackHole 2ch"
+            """
+        }
+
         let conf = """
         [general]
         bars = \(DesktopCavaView.rawBarCount)
         framerate = 60
         sensitivity = 100
 
-        [input]
-        method = coreaudio
-        source = "BlackHole 2ch"
+        \(inputSection)
 
         [output]
         method = raw
@@ -1213,7 +1402,20 @@ class DesktopCavaWindow: NSPanel {
         let cavaBin = "/opt/homebrew/bin/cava"
         guard FileManager.default.isExecutableFile(atPath: cavaBin) else { return }
 
-        ensureCavaConfig()
+        var useFifo = false
+        var sr = 48000
+        var ch = 2
+        if #available(macOS 13.0, *) {
+            let tap = SystemAudioTap(fifoPath: DesktopCavaWindow.fifoPath)
+            if tap.start() {
+                useFifo = true
+                sr = tap.format.sampleRate
+                ch = tap.format.channels
+                audioTapObj = tap
+            }
+        }
+
+        ensureCavaConfig(fifoMode: useFifo, sampleRate: sr, channels: ch)
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: cavaBin)
         proc.arguments = ["-p", DesktopCavaWindow.confPath]
@@ -1299,6 +1501,10 @@ class DesktopCavaWindow: NSPanel {
             proc.terminate()
         }
         cavaProcess = nil
+        if #available(macOS 13.0, *), let tap = audioTapObj as? SystemAudioTap {
+            tap.stop()
+        }
+        audioTapObj = nil
         lineBuffer.removeAll(keepingCapacity: false)
         cavaView.resetLevels()
     }

@@ -1,7 +1,7 @@
 TARGET = bin/wallpaper_gallery
 SRC = main.swift
 SWIFTC = swiftc
-SWIFTFLAGS = -O -framework AppKit -framework WebKit -framework Metal -framework QuartzCore
+SWIFTFLAGS = -O -framework AppKit -framework WebKit -framework Metal -framework QuartzCore -framework ScreenCaptureKit -framework CoreMedia -framework CoreAudio
 
 all: $(TARGET)
 

@@ -515,7 +515,7 @@ local function estimate_split(titles, close_already_visible)
 end
 
 local function set_spaces_visible(visible)
-  for i = 1, 10 do
+  for i = 1, 16 do
     sbar.set("space." .. i, { drawing = visible })
   end
   sbar.set("front_app", { drawing = visible })

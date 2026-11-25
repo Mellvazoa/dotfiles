@@ -1,17 +1,17 @@
 {
   "mode": "wallpaper",
-  "preset": "rose-pine",
+  "preset": "catppuccin-latte",
   "locked": false,
   "last_dynamic": {
-    "bg2Hex": "242641",
-    "islandHex": "121320",
-    "accentLightHex": "c9ccec",
+    "textWhiteHex": "f2f3f6",
     "bg1Hex": "191b2d",
+    "islandHex": "121320",
+    "lilacHex": "ab90de",
+    "accentLightHex": "c9ccec",
+    "accentHex": "a0a5e3",
     "isArona": false,
     "wallpaperName": "FullSize",
-    "textWhiteHex": "f2f3f6",
-    "accentHex": "a0a5e3",
     "accentDimHex": "6871d3",
-    "lilacHex": "ab90de"
+    "bg2Hex": "242641"
   }
 }

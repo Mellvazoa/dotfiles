@@ -22,6 +22,13 @@ return {
   island         = 0xd9{{island_hex}},
   island_border  = 0x44{{accent_hex}},
 
+  -- Workspace toggle-button shading (synced with active theme)
+  space_active_bg     = 0xf2{{space_active_bg_hex}},
+  space_active_border = 0xb3{{accent_hex}},
+  space_hover_bg      = 0xd9{{space_hover_bg_hex}},
+  space_hover_border  = 0x66{{accent_hex}},
+  space_occupied_bg   = 0x78{{space_occupied_bg_hex}},
+
   bar = {
     bg     = 0x00000000,
     border = 0x00000000,

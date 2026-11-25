@@ -6,23 +6,23 @@ alt - l : yabai -m window --focus east
 
 # Перемещение / встраивание окна в раскладку (Option + Shift + H/J/K/L)
 # warp переносит окно в указанное направление, автоматически создавая сплит
-shift + alt - h : yabai -m window --warp west
-shift + alt - j : yabai -m window --warp south
-shift + alt - k : yabai -m window --warp north
-shift + alt - l : yabai -m window --warp east
+shift + alt - h : ~/.config/yabai/bin/win_animd --yabai window --warp west || yabai -m window --warp west
+shift + alt - j : ~/.config/yabai/bin/win_animd --yabai window --warp south || yabai -m window --warp south
+shift + alt - k : ~/.config/yabai/bin/win_animd --yabai window --warp north || yabai -m window --warp north
+shift + alt - l : ~/.config/yabai/bin/win_animd --yabai window --warp east || yabai -m window --warp east
 
 # Обмен окон местами (Ctrl + Option + H/J/K/L)
-ctrl + alt - h : yabai -m window --swap west
-ctrl + alt - j : yabai -m window --swap south
-ctrl + alt - k : yabai -m window --swap north
-ctrl + alt - l : yabai -m window --swap east
+ctrl + alt - h : ~/.config/yabai/bin/win_animd --yabai window --swap west || yabai -m window --swap west
+ctrl + alt - j : ~/.config/yabai/bin/win_animd --yabai window --swap south || yabai -m window --swap south
+ctrl + alt - k : ~/.config/yabai/bin/win_animd --yabai window --swap north || yabai -m window --swap north
+ctrl + alt - l : ~/.config/yabai/bin/win_animd --yabai window --swap east || yabai -m window --swap east
 
 # Управление формой и геометрией окон
 alt - b : ~/.config/yabai/scripts/smart_balance.py
-alt - r : yabai -m space --rotate 90
-alt - e : yabai -m window --toggle split
-alt - m : yabai -m space --mirror y-axis
-shift + alt - m : yabai -m space --mirror x-axis
+alt - r : ~/.config/yabai/bin/win_animd --yabai space --rotate 90 || yabai -m space --rotate 90
+alt - e : ~/.config/yabai/bin/win_animd --yabai window --toggle split || yabai -m window --toggle split
+alt - m : ~/.config/yabai/bin/win_animd --yabai space --mirror y-axis || yabai -m space --mirror y-axis
+shift + alt - m : ~/.config/yabai/bin/win_animd --yabai space --mirror x-axis || yabai -m space --mirror x-axis
 
 # Размер и состояние окон
 alt - f : ~/.config/yabai/scripts/smart_zoom.py
@@ -44,15 +44,27 @@ shift + alt - w : ~/.local/bin/arona-control
 shift + alt - t : ~/.local/bin/bar_popup --mode theme
 shift + alt - a : ~/.local/bin/bar_popup --mode opacity
 
-# Переключение рабочих столов и перенос окон (Option + Цифры)
+# Переключение рабочих столов и перенос окон (Option + 1..9, 0 — до 10 столов, недостающие создаются автоматически)
 alt - 1 : ~/.config/yabai/scripts/focus_space.sh 1
 alt - 2 : ~/.config/yabai/scripts/focus_space.sh 2
 alt - 3 : ~/.config/yabai/scripts/focus_space.sh 3
 alt - 4 : ~/.config/yabai/scripts/focus_space.sh 4
+alt - 5 : ~/.config/yabai/scripts/focus_space.sh 5
+alt - 6 : ~/.config/yabai/scripts/focus_space.sh 6
+alt - 7 : ~/.config/yabai/scripts/focus_space.sh 7
+alt - 8 : ~/.config/yabai/scripts/focus_space.sh 8
+alt - 9 : ~/.config/yabai/scripts/focus_space.sh 9
+alt - 0 : ~/.config/yabai/scripts/focus_space.sh 10
 shift + alt - 1 : ~/.config/yabai/scripts/move_to_space.sh 1
 shift + alt - 2 : ~/.config/yabai/scripts/move_to_space.sh 2
 shift + alt - 3 : ~/.config/yabai/scripts/move_to_space.sh 3
 shift + alt - 4 : ~/.config/yabai/scripts/move_to_space.sh 4
+shift + alt - 5 : ~/.config/yabai/scripts/move_to_space.sh 5
+shift + alt - 6 : ~/.config/yabai/scripts/move_to_space.sh 6
+shift + alt - 7 : ~/.config/yabai/scripts/move_to_space.sh 7
+shift + alt - 8 : ~/.config/yabai/scripts/move_to_space.sh 8
+shift + alt - 9 : ~/.config/yabai/scripts/move_to_space.sh 9
+shift + alt - 0 : ~/.config/yabai/scripts/move_to_space.sh 10
 alt - return : open -n -a Kitty
 
 # 3D Coverflow галерея обоев
