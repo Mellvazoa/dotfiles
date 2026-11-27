@@ -56,16 +56,17 @@ final class BarPillButton: NSView {
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = compact ? 5 : 6
+        stack.setContentHuggingPriority(.required, for: .horizontal)
         addSubview(stack)
 
         if let sym = symbol {
-            let cfg = NSImage.SymbolConfiguration(pointSize: compact ? 11.5 : 12.5, weight: .semibold)
+            let cfg = NSImage.SymbolConfiguration(pointSize: compact ? 12.0 : 13.0, weight: .semibold)
             iconView.image = NSImage(systemSymbolName: sym, accessibilityDescription: title)?.withSymbolConfiguration(cfg)
             iconView.imageScaling = .scaleProportionallyDown
             iconView.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
-                iconView.widthAnchor.constraint(equalToConstant: compact ? 14 : 15),
-                iconView.heightAnchor.constraint(equalToConstant: compact ? 14 : 15)
+                iconView.widthAnchor.constraint(equalToConstant: compact ? 14.5 : 15.5),
+                iconView.heightAnchor.constraint(equalToConstant: compact ? 14.5 : 15.5)
             ])
             stack.addArrangedSubview(iconView)
         } else {
@@ -75,24 +76,32 @@ final class BarPillButton: NSView {
         titleLabel.font = BarTheme.monoFont(size: compact ? 11.0 : 11.5, weight: .semibold)
         titleLabel.stringValue = title
         titleLabel.maximumNumberOfLines = 1
-        titleLabel.usesSingleLineMode = true
+        titleLabel.usesSingleLineMode = false
         titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.isHidden = title.isEmpty
         stack.addArrangedSubview(titleLabel)
 
         badgeWrap.wantsLayer = true
         badgeWrap.layer?.cornerRadius = 5
         badgeWrap.translatesAutoresizingMaskIntoConstraints = false
+        badgeWrap.setContentHuggingPriority(.required, for: .horizontal)
 
         badgeLabel.font = BarTheme.monoFont(size: 9.5, weight: .bold)
+        badgeLabel.alignment = .center
         badgeLabel.maximumNumberOfLines = 1
-        badgeLabel.usesSingleLineMode = true
+        badgeLabel.usesSingleLineMode = false
         badgeLabel.translatesAutoresizingMaskIntoConstraints = false
+        badgeLabel.setContentHuggingPriority(.required, for: .horizontal)
         badgeWrap.addSubview(badgeLabel)
         NSLayoutConstraint.activate([
-            badgeLabel.leadingAnchor.constraint(equalTo: badgeWrap.leadingAnchor, constant: 5),
-            badgeLabel.trailingAnchor.constraint(equalTo: badgeWrap.trailingAnchor, constant: -5),
-            badgeLabel.topAnchor.constraint(equalTo: badgeWrap.topAnchor, constant: 2),
-            badgeLabel.bottomAnchor.constraint(equalTo: badgeWrap.bottomAnchor, constant: -2)
+            badgeWrap.heightAnchor.constraint(greaterThanOrEqualToConstant: 18),
+            badgeLabel.leadingAnchor.constraint(equalTo: badgeWrap.leadingAnchor, constant: 6),
+            badgeLabel.trailingAnchor.constraint(equalTo: badgeWrap.trailingAnchor, constant: -6),
+            badgeLabel.centerYAnchor.constraint(equalTo: badgeWrap.centerYAnchor),
+            badgeLabel.topAnchor.constraint(greaterThanOrEqualTo: badgeWrap.topAnchor, constant: 2),
+            badgeLabel.bottomAnchor.constraint(lessThanOrEqualTo: badgeWrap.bottomAnchor, constant: -2)
         ])
         if let b = badge, !b.isEmpty {
             badgeLabel.stringValue = b
@@ -103,11 +112,19 @@ final class BarPillButton: NSView {
 
         let padH: CGFloat = compact ? 9 : 11
         let padV: CGFloat = compact ? 5 : 7
+        let wHug = widthAnchor.constraint(equalTo: stack.widthAnchor, constant: padH * 2)
+        wHug.priority = NSLayoutConstraint.Priority(240)
+        let hHug = heightAnchor.constraint(equalTo: stack.heightAnchor, constant: padV * 2)
+        hHug.priority = NSLayoutConstraint.Priority(240)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padH),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padH),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: padV),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -padV)
+            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: padH),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -padH),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: padV),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -padV),
+            wHug,
+            hHug
         ])
 
         updateAppearance()
@@ -117,11 +134,13 @@ final class BarPillButton: NSView {
 
     func update(symbol: String? = nil, title: String? = nil, badge: String? = nil) {
         if let sym = symbol {
-            let cfg = NSImage.SymbolConfiguration(pointSize: 12.0, weight: .semibold)
+            let cfg = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .semibold)
             iconView.image = NSImage(systemSymbolName: sym, accessibilityDescription: title)?.withSymbolConfiguration(cfg)
+            iconView.isHidden = false
         }
         if let t = title {
             titleLabel.stringValue = t
+            titleLabel.isHidden = t.isEmpty
         }
         if let b = badge {
             if b.isEmpty {
@@ -205,6 +224,11 @@ final class ItemPillRow: NSView {
     private var isHovered = false
     private var isActiveItem = false
     private var customTint: NSColor?
+    private var badgeTrailingToRightIcon: NSLayoutConstraint!
+    private var badgeTrailingToEdge: NSLayoutConstraint!
+    private var textTrailingToBadge: NSLayoutConstraint!
+    private var textTrailingToRightIcon: NSLayoutConstraint!
+    private var textTrailingToEdge: NSLayoutConstraint!
 
     var isSelected = false {
         didSet { updateStyle() }
@@ -258,17 +282,26 @@ final class ItemPillRow: NSView {
         badgeWrap.translatesAutoresizingMaskIntoConstraints = false
         badgeWrap.wantsLayer = true
         badgeWrap.layer?.cornerRadius = 5
+        badgeWrap.setContentHuggingPriority(.required, for: .horizontal)
         addSubview(badgeWrap)
 
         badgeLabel.translatesAutoresizingMaskIntoConstraints = false
         badgeLabel.font = BarTheme.monoFont(size: 9.5, weight: .bold)
+        badgeLabel.alignment = .center
         badgeLabel.maximumNumberOfLines = 1
-        badgeLabel.usesSingleLineMode = true
+        badgeLabel.usesSingleLineMode = false
+        badgeLabel.setContentHuggingPriority(.required, for: .horizontal)
         badgeWrap.addSubview(badgeLabel)
 
         rightIconView.translatesAutoresizingMaskIntoConstraints = false
         rightIconView.imageScaling = .scaleProportionallyDown
         addSubview(rightIconView)
+
+        badgeTrailingToRightIcon = badgeWrap.trailingAnchor.constraint(equalTo: rightIconView.leadingAnchor, constant: -7)
+        badgeTrailingToEdge = badgeWrap.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10)
+        textTrailingToBadge = textStack.trailingAnchor.constraint(lessThanOrEqualTo: badgeWrap.leadingAnchor, constant: -8)
+        textTrailingToRightIcon = textStack.trailingAnchor.constraint(lessThanOrEqualTo: rightIconView.leadingAnchor, constant: -8)
+        textTrailingToEdge = textStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -10)
 
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 48),
@@ -285,20 +318,22 @@ final class ItemPillRow: NSView {
 
             textStack.leadingAnchor.constraint(equalTo: iconBox.trailingAnchor, constant: 10),
             textStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            textStack.trailingAnchor.constraint(lessThanOrEqualTo: badgeWrap.leadingAnchor, constant: -6),
+            textTrailingToBadge,
 
             rightIconView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             rightIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
             rightIconView.widthAnchor.constraint(equalToConstant: 13),
             rightIconView.heightAnchor.constraint(equalToConstant: 13),
 
-            badgeWrap.trailingAnchor.constraint(equalTo: rightIconView.leadingAnchor, constant: -6),
+            badgeWrap.heightAnchor.constraint(greaterThanOrEqualToConstant: 20),
+            badgeTrailingToRightIcon,
             badgeWrap.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            badgeLabel.leadingAnchor.constraint(equalTo: badgeWrap.leadingAnchor, constant: 6),
-            badgeLabel.trailingAnchor.constraint(equalTo: badgeWrap.trailingAnchor, constant: -6),
-            badgeLabel.topAnchor.constraint(equalTo: badgeWrap.topAnchor, constant: 3),
-            badgeLabel.bottomAnchor.constraint(equalTo: badgeWrap.bottomAnchor, constant: -3)
+            badgeLabel.leadingAnchor.constraint(equalTo: badgeWrap.leadingAnchor, constant: 7),
+            badgeLabel.trailingAnchor.constraint(equalTo: badgeWrap.trailingAnchor, constant: -7),
+            badgeLabel.centerYAnchor.constraint(equalTo: badgeWrap.centerYAnchor),
+            badgeLabel.topAnchor.constraint(greaterThanOrEqualTo: badgeWrap.topAnchor, constant: 2),
+            badgeLabel.bottomAnchor.constraint(lessThanOrEqualTo: badgeWrap.bottomAnchor, constant: -2)
         ])
 
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -325,6 +360,7 @@ final class ItemPillRow: NSView {
         titleLabel.stringValue = title
         subtitleLabel.stringValue = subtitle
 
+        let hasBadge = (badge != nil && !(badge ?? "").isEmpty)
         if let b = badge, !b.isEmpty {
             badgeLabel.stringValue = b
             badgeWrap.isHidden = false
@@ -332,12 +368,34 @@ final class ItemPillRow: NSView {
             badgeWrap.isHidden = true
         }
 
+        let hasRightIcon = (rightSymbol != nil)
         if let rs = rightSymbol {
             let rCfg = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
             rightIconView.image = NSImage(systemSymbolName: rs, accessibilityDescription: nil)?.withSymbolConfiguration(rCfg)
             rightIconView.isHidden = false
         } else {
             rightIconView.isHidden = true
+        }
+
+        NSLayoutConstraint.deactivate([
+            badgeTrailingToRightIcon,
+            badgeTrailingToEdge,
+            textTrailingToBadge,
+            textTrailingToRightIcon,
+            textTrailingToEdge
+        ])
+
+        if hasBadge {
+            if hasRightIcon {
+                badgeTrailingToRightIcon.isActive = true
+            } else {
+                badgeTrailingToEdge.isActive = true
+            }
+            textTrailingToBadge.isActive = true
+        } else if hasRightIcon {
+            textTrailingToRightIcon.isActive = true
+        } else {
+            textTrailingToEdge.isActive = true
         }
 
         updateStyle()

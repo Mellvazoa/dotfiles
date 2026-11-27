@@ -24,6 +24,36 @@ GRID = "10:10:1:1:8:8"
 MARGIN = 6  # tolerated overflow in px
 LAUNCH_TARGET_FILE = "/tmp/yabai_launch_target.json"
 
+_APP_ALIAS_GROUPS = (
+    {"zen", "zen browser"},
+    {"brave", "brave browser"},
+    {"google chrome", "chrome"},
+    {"antigravity", "antigravity ide"},
+    {"visual studio code", "code"},
+    {"microsoft edge", "edge"},
+    {"telegram", "telegram desktop"},
+)
+
+
+def _norm_app_name(name):
+    s = (name or "").strip().lower()
+    if s.endswith(".app"):
+        s = s[:-4]
+    return s
+
+
+def app_matches(win_app, target_app):
+    a = _norm_app_name(win_app)
+    b = _norm_app_name(target_app)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    for group in _APP_ALIAS_GROUPS:
+        if a in group and b in group:
+            return True
+    return False
+
 
 def apply_launch_target_space(info):
     """If launcher recorded a target space for a freshly opened app window, enforce it."""
@@ -36,25 +66,28 @@ def apply_launch_target_space(info):
         return info
 
     ts = float(target.get("ts") or 0)
-    if (time.time() - ts) > 6.0:
+    if (time.time() - ts) > 3.5:
         try:
             os.remove(LAUNCH_TARGET_FILE)
         except OSError:
             pass
         return info
 
+    if info.get("is-floating") or info.get("is-minimized") or info.get("is-sticky"):
+        return info
+    subrole = info.get("subrole") or ""
+    if subrole and subrole != "AXStandardWindow":
+        return info
+
     target_space = int(target.get("space") or 0)
-    target_app = (target.get("app") or "").strip().lower()
-    win_app = (info.get("app") or "").strip().lower()
+    target_app = target.get("app") or ""
+    win_app = info.get("app") or ""
     before_ids = set(target.get("beforeIds") or [])
 
     if target_space <= 0 or info["id"] in before_ids:
         return info
 
-    # Match exact or prefix/substring app name (e.g. "Brave Browser" vs "Brave", "Zen" vs "Zen Browser")
-    if target_app and win_app and (
-        target_app == win_app or target_app in win_app or win_app in target_app
-    ):
+    if app_matches(win_app, target_app):
         if int(info.get("space") or 0) != target_space:
             y("window", info["id"], "--space", target_space)
             y("space", "--focus", target_space)

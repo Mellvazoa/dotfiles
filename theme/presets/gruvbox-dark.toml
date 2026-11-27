@@ -1,4 +1,4 @@
-name = "43pr-gruvbox-dark"
+name = "Gruvbox Dark"
 appearance = "dark"
 description = "Warm retro gruvbox with cream text and amber accents"
 override = false

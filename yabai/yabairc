@@ -25,6 +25,24 @@ done
 # Ускоряем внутренние Cocoa resize-анимации, чтобы они не конфликтовали с тайлингом
 defaults write NSGlobalDomain NSWindowResizeTime -float 0.001
 
+# Отключаем автоперестановку рабочих столов (MRU) и авто-перескок (auto-swoosh) macOS,
+# иначе macOS путает индексы столов yabai и перекидывает фокус через пустые столы
+DOCK_CHANGED=0
+if [ "$(defaults read com.apple.dock mru-spaces 2>/dev/null || echo 1)" != "0" ]; then
+  defaults write com.apple.dock mru-spaces -bool false
+  DOCK_CHANGED=1
+fi
+if [ "$(defaults read com.apple.dock workspaces-auto-swoosh 2>/dev/null || echo 1)" != "0" ]; then
+  defaults write com.apple.dock workspaces-auto-swoosh -bool false
+  DOCK_CHANGED=1
+fi
+if [ "$(defaults read NSGlobalDomain AppleSpacesSwitchOnActivate 2>/dev/null || echo 1)" != "0" ]; then
+  defaults write NSGlobalDomain AppleSpacesSwitchOnActivate -bool false
+fi
+if [ "$DOCK_CHANGED" -eq 1 ]; then
+  killall Dock 2>/dev/null || true
+fi
+
 # ── Основные настройки yabai ───────────────────────────────────────────────────
 yabai -m config external_bar               all:40:0       \
                 menubar_opacity            0.0            \

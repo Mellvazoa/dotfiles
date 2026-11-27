@@ -1,17 +1,17 @@
 {
   "mode": "wallpaper",
-  "preset": "catppuccin-latte",
+  "preset": "dracula",
   "locked": false,
   "last_dynamic": {
-    "textWhiteHex": "f2f3f6",
-    "bg1Hex": "191b2d",
-    "islandHex": "121320",
-    "lilacHex": "ab90de",
-    "accentLightHex": "c9ccec",
-    "accentHex": "a0a5e3",
-    "isArona": false,
-    "wallpaperName": "FullSize",
     "accentDimHex": "6871d3",
+    "isArona": false,
+    "accentLightHex": "c9ccec",
+    "lilacHex": "ab90de",
+    "bg1Hex": "191b2d",
+    "wallpaperName": "FullSize",
+    "textWhiteHex": "f2f3f6",
+    "islandHex": "121320",
+    "accentHex": "a0a5e3",
     "bg2Hex": "242641"
   }
 }

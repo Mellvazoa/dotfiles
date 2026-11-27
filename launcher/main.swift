@@ -726,10 +726,29 @@ final class LauncherView: NSView, NSTextFieldDelegate {
         }
     }
 
+    private func normalizedAppName(_ name: String) -> String {
+        var s = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if s.hasSuffix(".app") {
+            s.removeLast(4)
+        }
+        return s
+    }
+
     private func appNameMatches(_ winApp: String, targetApp: String) -> Bool {
-        let a = winApp.lowercased()
-        let b = targetApp.lowercased()
-        return a == b || a.contains(b) || b.contains(a)
+        let a = normalizedAppName(winApp)
+        let b = normalizedAppName(targetApp)
+        if a.isEmpty || b.isEmpty { return false }
+        if a == b { return true }
+        let aliasGroups: [Set<String>] = [
+            ["zen", "zen browser"],
+            ["brave", "brave browser"],
+            ["google chrome", "chrome"],
+            ["antigravity", "antigravity ide"],
+            ["visual studio code", "code"],
+            ["microsoft edge", "edge"],
+            ["telegram", "telegram desktop"],
+        ]
+        return aliasGroups.contains { $0.contains(a) && $0.contains(b) }
     }
 
     private func launch(_ entry: LaunchEntry) {
@@ -759,7 +778,7 @@ final class LauncherView: NSView, NSTextFieldDelegate {
             let bundleId = bundle?.bundleIdentifier ?? ""
             let appName = url.deletingPathExtension().lastPathComponent
             let lowerId = bundleId.lowercased()
-            let lowerName = appName.lowercased()
+            let lowerName = self.normalizedAppName(appName)
 
             var targetSpace = self.preferredTargetSpace
             if targetSpace <= 0,
@@ -771,6 +790,7 @@ final class LauncherView: NSView, NSTextFieldDelegate {
             let allWins = (self.queryYabaiJSON(["-m", "query", "--windows"]) as? [[String: Any]]) ?? []
             var beforeIds: [Int] = []
             var hasVisibleWindowOnTargetSpace = false
+            var hasAnyVisibleAppWindow = false
             for w in allWins {
                 guard let wid = w["id"] as? Int else { continue }
                 beforeIds.append(wid)
@@ -778,26 +798,22 @@ final class LauncherView: NSView, NSTextFieldDelegate {
                 let wSpace = (w["space"] as? Int) ?? 0
                 let isMin = (w["is-minimized"] as? Bool) ?? false
                 let isHid = (w["is-hidden"] as? Bool) ?? false
-                if !isMin && !isHid && wSpace == targetSpace && self.appNameMatches(wApp, targetApp: appName) {
-                    hasVisibleWindowOnTargetSpace = true
+                if !isMin && !isHid && self.appNameMatches(wApp, targetApp: appName) {
+                    hasAnyVisibleAppWindow = true
+                    if wSpace == targetSpace {
+                        hasVisibleWindowOnTargetSpace = true
+                    }
                 }
             }
-
-            self.writeLaunchTargetMarker(
-                appName: appName,
-                bundleId: bundleId,
-                space: targetSpace,
-                beforeIds: beforeIds
-            )
 
             let runningApps = !bundleId.isEmpty
                 ? NSRunningApplication.runningApplications(withBundleIdentifier: bundleId)
                 : []
             let alreadyRunning = !runningApps.isEmpty
 
-            let isGeckoBrowser = lowerId.contains("zen") || lowerId.contains("firefox")
-                || lowerId.contains("librewolf") || lowerId.contains("floorp")
-                || lowerName == "zen" || lowerName == "zen browser" || lowerName == "firefox"
+            let isZen = lowerName == "zen" || lowerName == "zen browser" || lowerId.contains("zen-browser")
+            let isOtherGecko = !isZen && (lowerId.contains("firefox") || lowerId.contains("librewolf")
+                || lowerId.contains("floorp") || lowerName == "firefox")
             let isChromiumOrIDE = lowerId.contains("brave") || lowerId.contains("chrome")
                 || lowerId.contains("chromium") || lowerId.contains("arc")
                 || lowerId.contains("vivaldi") || lowerId.contains("edge")
@@ -808,43 +824,7 @@ final class LauncherView: NSView, NSTextFieldDelegate {
                 || lowerId.contains("wezterm") || lowerId.contains("ghostty")
                 || lowerId == "com.apple.terminal" || lowerId.contains("iterm")
 
-            var expectNewWindow = !alreadyRunning
-
-            if alreadyRunning && !hasVisibleWindowOnTargetSpace && targetSpace > 0 {
-                if isGeckoBrowser, let execURL = bundle?.executableURL {
-                    expectNewWindow = true
-                    let proc = Process()
-                    proc.executableURL = execURL
-                    proc.arguments = lowerName.contains("zen") || lowerId.contains("zen")
-                        ? ["--blank-window"]
-                        : ["--new-window", "about:newtab"]
-                    proc.standardOutput = FileHandle.nullDevice
-                    proc.standardError = FileHandle.nullDevice
-                    try? proc.run()
-                } else if isChromiumOrIDE {
-                    expectNewWindow = true
-                    let proc = Process()
-                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                    proc.arguments = ["-n", "-a", entry.path, "--args", "--new-window"]
-                    proc.standardOutput = FileHandle.nullDevice
-                    proc.standardError = FileHandle.nullDevice
-                    try? proc.run()
-                } else if isTerminal {
-                    expectNewWindow = true
-                    let proc = Process()
-                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                    proc.arguments = ["-n", "-a", entry.path]
-                    proc.standardOutput = FileHandle.nullDevice
-                    proc.standardError = FileHandle.nullDevice
-                    try? proc.run()
-                } else {
-                    DispatchQueue.main.async {
-                        let cfg = NSWorkspace.OpenConfiguration()
-                        cfg.activates = true
-                        NSWorkspace.shared.openApplication(at: url, configuration: cfg) { _, _ in }
-                    }
-                }
-            } else {
+            let openViaWorkspace = {
                 DispatchQueue.main.async {
                     let cfg = NSWorkspace.OpenConfiguration()
                     cfg.activates = true
@@ -852,37 +832,80 @@ final class LauncherView: NSView, NSTextFieldDelegate {
                 }
             }
 
-            // Watch briefly for the newly created window and ensure it stays on targetSpace
-            if expectNewWindow && targetSpace > 0 {
-                let beforeSet = Set(beforeIds)
-                let deadline = Date().addingTimeInterval(2.4)
-                var fixedWindow = false
-                while Date() < deadline {
-                    Thread.sleep(forTimeInterval: 0.06)
-                    let curWins = (self.queryYabaiJSON(["-m", "query", "--windows"]) as? [[String: Any]]) ?? []
-                    if let newWin = curWins.first(where: { w in
-                        guard let wid = w["id"] as? Int, !beforeSet.contains(wid) else { return false }
-                        let wApp = (w["app"] as? String) ?? ""
-                        let isMin = (w["is-minimized"] as? Bool) ?? false
-                        return !isMin && self.appNameMatches(wApp, targetApp: appName)
-                    }), let wid = newWin["id"] as? Int {
-                        let wSpace = (newWin["space"] as? Int) ?? 0
-                        if wSpace != targetSpace {
-                            self.runYabaiFireAndForget(["-m", "window", "\(wid)", "--space", "\(targetSpace)"])
-                        }
-                        self.runYabaiFireAndForget(["-m", "space", "--focus", "\(targetSpace)"])
-                        self.runYabaiFireAndForget(["-m", "window", "--focus", "\(wid)"])
-                        fixedWindow = true
-                        break
-                    }
+            // Case A: Cold start or app running in background with 0 visible windows -> open normally (restores Zen's single tabbed window)
+            if !alreadyRunning || !hasAnyVisibleAppWindow {
+                if targetSpace > 0 {
+                    self.writeLaunchTargetMarker(
+                        appName: appName,
+                        bundleId: bundleId,
+                        space: targetSpace,
+                        beforeIds: beforeIds
+                    )
                 }
-                if !fixedWindow {
-                    // Ensure space focus stays on targetSpace if macOS auto-swooshed mid-launch
-                    self.runYabaiFireAndForget(["-m", "space", "--focus", "\(targetSpace)"])
+                openViaWorkspace()
+            // Case B: App already has a visible window on another space -> open a new window on targetSpace for multi-window apps
+            } else if !hasVisibleWindowOnTargetSpace && targetSpace > 0 {
+                if isZen, let execURL = bundle?.executableURL {
+                    self.writeLaunchTargetMarker(
+                        appName: appName,
+                        bundleId: bundleId,
+                        space: targetSpace,
+                        beforeIds: beforeIds
+                    )
+                    let proc = Process()
+                    proc.executableURL = execURL
+                    proc.arguments = ["--browser"]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else if isOtherGecko, let execURL = bundle?.executableURL {
+                    self.writeLaunchTargetMarker(
+                        appName: appName,
+                        bundleId: bundleId,
+                        space: targetSpace,
+                        beforeIds: beforeIds
+                    )
+                    let proc = Process()
+                    proc.executableURL = execURL
+                    proc.arguments = ["--new-window", "about:newtab"]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else if isChromiumOrIDE {
+                    self.writeLaunchTargetMarker(
+                        appName: appName,
+                        bundleId: bundleId,
+                        space: targetSpace,
+                        beforeIds: beforeIds
+                    )
+                    let proc = Process()
+                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                    proc.arguments = ["-n", "-a", entry.path, "--args", "--new-window"]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else if isTerminal {
+                    self.writeLaunchTargetMarker(
+                        appName: appName,
+                        bundleId: bundleId,
+                        space: targetSpace,
+                        beforeIds: beforeIds
+                    )
+                    let proc = Process()
+                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                    proc.arguments = ["-n", "-a", entry.path]
+                    proc.standardOutput = FileHandle.nullDevice
+                    proc.standardError = FileHandle.nullDevice
+                    try? proc.run()
+                } else {
+                    openViaWorkspace()
                 }
+            // Case C: App already has a visible window on targetSpace -> just activate it
             } else {
-                Thread.sleep(forTimeInterval: 0.12)
+                openViaWorkspace()
             }
+
+            Thread.sleep(forTimeInterval: 0.10)
 
             DispatchQueue.main.async {
                 NSApp.terminate(nil)

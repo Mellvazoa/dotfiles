@@ -149,7 +149,7 @@ enum SystemMonitorService {
 
         var loads = [Double](repeating: 0, count: 3)
         let got = getloadavg(&loads, 3)
-        let loadStr = got >= 3 ? String(format: "%.2f %.2f", loads[0], loads[1]) : "--"
+        let loadStr = got >= 3 ? String(format: "%.2f · %.2f", loads[0], loads[1]) : "--"
 
         let procs = topCPUProcesses(limit: 5)
         return CPUSnapshot(
@@ -437,7 +437,7 @@ enum WeatherService {
 
     static func fetchLiveAsync(completion: @escaping (WeatherSnapshot?) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let res = CmdRunner.run("/usr/bin/curl", ["-sf", "--max-time", "4.0", "https://wttr.in/?format=j1&lang=ru"], timeout: 5.0)
+            let res = CmdRunner.run("/usr/bin/curl", ["-sf", "--max-time", "4.0", "https://wttr.in/?format=j1"], timeout: 5.0)
             guard res.status == 0,
                   let data = res.stdout.data(using: .utf8),
                   let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -451,9 +451,7 @@ enum WeatherService {
             let areaNames = areas?.first?["areaName"] as? [[String: Any]]
             let city = (areaNames?.first?["value"] as? String) ?? "Local"
 
-            let langRu = (cur["lang_ru"] as? [[String: Any]])?.first?["value"] as? String
-            let fallbackDesc = (cur["weatherDesc"] as? [[String: Any]])?.first?["value"] as? String
-            let desc = langRu ?? fallbackDesc ?? "--"
+            let desc = ((cur["weatherDesc"] as? [[String: Any]])?.first?["value"] as? String) ?? "--"
             let code = (cur["weatherCode"] as? String) ?? "116"
             let tempC = (cur["temp_C"] as? String) ?? "--"
             let feelsC = (cur["FeelsLikeC"] as? String) ?? "--"
@@ -601,7 +599,7 @@ enum MediaService {
         let res = CmdRunner.run(cli, ["get", "title", "artist", "appName", "playbackRate"], timeout: 1.5)
         let lines = res.stdout.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let title = (lines.count > 0 && lines[0] != "null" && !lines[0].isEmpty) ? lines[0] : "Nothing Playing"
-        let artist = (lines.count > 1 && lines[1] != "null" && !lines[1].isEmpty) ? lines[1] : "Start Spotify, Browser or Telegram"
+        let artist = (lines.count > 1 && lines[1] != "null" && !lines[1].isEmpty) ? lines[1] : "Spotify, Browser, or Telegram"
         let app = (lines.count > 2 && lines[2] != "null" && !lines[2].isEmpty) ? lines[2] : "Player"
         let rate = (lines.count > 3 ? Double(lines[3]) : nil) ?? 0
         return MediaState(title: title, artist: artist, app: app, isPlaying: rate > 0.0)

@@ -1,4 +1,4 @@
-name = "tokyo-night"
+name = "Tokyo Night"
 appearance = "dark"
 description = "Dark Tokyo Night theme"
 override = false   # true = wallpaper changes will NOT replace this preset

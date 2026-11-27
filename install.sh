@@ -10,6 +10,12 @@ echo "======================================================"
 
 mkdir -p "$CONFIG_DIR"
 
+# Disable macOS MRU space reordering and auto-swoosh so yabai indices remain stable
+defaults write com.apple.dock mru-spaces -bool false
+defaults write com.apple.dock workspaces-auto-swoosh -bool false
+defaults write NSGlobalDomain AppleSpacesSwitchOnActivate -bool false
+killall Dock 2>/dev/null || true
+
 backup_and_link() {
     local src="$1"
     local dest="$2"

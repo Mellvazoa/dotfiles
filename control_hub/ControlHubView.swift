@@ -43,9 +43,15 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
     // Inline password entry bar (replaces external AppleScript dialog)
     private let passwordWrap = NSView()
     private let passwordPromptLabel = NSTextField(labelWithString: "Password")
+    private let passwordFieldWrap = NSView()
     private let passwordField = NSSecureTextField()
     private let passwordConnectBtn: BarPillButton
     private let passwordCancelBtn: BarPillButton
+
+    // Switchable top constraints for scrollView (Search / Password / AirDrop)
+    private var scrollTopToSearchConstraint: NSLayoutConstraint!
+    private var scrollTopToPasswordConstraint: NSLayoutConstraint!
+    private var scrollTopToSectionConstraint: NSLayoutConstraint!
 
     // Scroll list
     private let scrollView = NSScrollView()
@@ -151,7 +157,7 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         for lbl in [pingChip, bandChip, ipChip, vpnChip] {
             lbl.font = BarTheme.monoFont(size: 10.0, weight: .semibold)
             lbl.maximumNumberOfLines = 1
-            lbl.usesSingleLineMode = true
+            lbl.usesSingleLineMode = false
             lbl.textColor = theme.textMuted
             lbl.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
@@ -161,7 +167,7 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
             sep.font = BarTheme.monoFont(size: 9.0, weight: .regular)
             sep.textColor = theme.textMuted.withAlphaComponent(0.50)
             sep.maximumNumberOfLines = 1
-            sep.usesSingleLineMode = true
+            sep.usesSingleLineMode = false
             sep.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
         let telStack = NSStackView(views: [pingChip, dot1, bandChip, dot2, ipChip, dot3, vpnChip])
@@ -219,9 +225,9 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         passwordWrap.translatesAutoresizingMaskIntoConstraints = false
         passwordWrap.wantsLayer = true
         passwordWrap.layer?.cornerRadius = 10
-        passwordWrap.layer?.backgroundColor = theme.accent.withAlphaComponent(0.14).cgColor
+        passwordWrap.layer?.backgroundColor = theme.surfaceBg.withAlphaComponent(0.78).cgColor
         passwordWrap.layer?.borderWidth = 1.0
-        passwordWrap.layer?.borderColor = theme.accent.withAlphaComponent(0.60).cgColor
+        passwordWrap.layer?.borderColor = theme.accent.withAlphaComponent(0.65).cgColor
         passwordWrap.isHidden = true
         addSubview(passwordWrap)
 
@@ -229,20 +235,27 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         passwordPromptLabel.font = BarTheme.monoFont(size: 10.5, weight: .bold)
         passwordPromptLabel.textColor = theme.accentLight
         passwordPromptLabel.maximumNumberOfLines = 1
+        passwordPromptLabel.usesSingleLineMode = false
+        passwordPromptLabel.lineBreakMode = .byTruncatingTail
         passwordWrap.addSubview(passwordPromptLabel)
+
+        passwordFieldWrap.translatesAutoresizingMaskIntoConstraints = false
+        passwordFieldWrap.wantsLayer = true
+        passwordFieldWrap.layer?.cornerRadius = 7
+        passwordFieldWrap.layer?.backgroundColor = theme.islandBg.withAlphaComponent(0.90).cgColor
+        passwordFieldWrap.layer?.borderWidth = 1.0
+        passwordFieldWrap.layer?.borderColor = theme.borderSubtle.cgColor
+        passwordWrap.addSubview(passwordFieldWrap)
 
         passwordField.translatesAutoresizingMaskIntoConstraints = false
         passwordField.isBezeled = false
         passwordField.isBordered = false
-        passwordField.drawsBackground = true
-        passwordField.backgroundColor = theme.islandBg.withAlphaComponent(0.85)
+        passwordField.drawsBackground = false
         passwordField.focusRingType = .none
         passwordField.font = BarTheme.monoFont(size: 12.0, weight: .medium)
         passwordField.textColor = theme.textPrimary
-        passwordField.wantsLayer = true
-        passwordField.layer?.cornerRadius = 6
         passwordField.delegate = self
-        passwordWrap.addSubview(passwordField)
+        passwordFieldWrap.addSubview(passwordField)
 
         let pwBtnRow = NSStackView(views: [passwordCancelBtn, passwordConnectBtn])
         pwBtnRow.translatesAutoresizingMaskIntoConstraints = false
@@ -273,7 +286,7 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         statusLabel.font = BarTheme.monoFont(size: 10.5, weight: .semibold)
         statusLabel.textColor = theme.accentLight
         statusLabel.maximumNumberOfLines = 1
-        statusLabel.usesSingleLineMode = true
+        statusLabel.usesSingleLineMode = false
         statusLabel.lineBreakMode = .byTruncatingTail
         addSubview(statusLabel)
 
@@ -285,6 +298,10 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         footerHintLabel.textColor = theme.textMuted.withAlphaComponent(0.75)
         footerHintLabel.alignment = .center
         addSubview(footerHintLabel)
+
+        scrollTopToSearchConstraint = scrollView.topAnchor.constraint(equalTo: searchWrap.bottomAnchor, constant: 8)
+        scrollTopToPasswordConstraint = scrollView.topAnchor.constraint(equalTo: passwordWrap.bottomAnchor, constant: 8)
+        scrollTopToSectionConstraint = scrollView.topAnchor.constraint(equalTo: sectionTitle.bottomAnchor, constant: 10)
 
         NSLayoutConstraint.activate([
             effectView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -305,12 +322,12 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
             telemetryWrap.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             telemetryWrap.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             telemetryWrap.topAnchor.constraint(equalTo: tabRow.bottomAnchor, constant: 8),
-            telemetryWrap.heightAnchor.constraint(equalToConstant: 24),
+            telemetryWrap.heightAnchor.constraint(equalToConstant: 26),
 
             telStack.centerXAnchor.constraint(equalTo: telemetryWrap.centerXAnchor),
             telStack.leadingAnchor.constraint(greaterThanOrEqualTo: telemetryWrap.leadingAnchor, constant: 10),
             telStack.trailingAnchor.constraint(lessThanOrEqualTo: telemetryWrap.trailingAnchor, constant: -10),
-            telStack.centerYAnchor.constraint(equalTo: telemetryWrap.centerYAnchor, constant: -0.5),
+            telStack.centerYAnchor.constraint(equalTo: telemetryWrap.centerYAnchor),
 
             sectionTitle.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             sectionTitle.topAnchor.constraint(equalTo: telemetryWrap.bottomAnchor, constant: 10),
@@ -340,18 +357,22 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
             passwordPromptLabel.trailingAnchor.constraint(equalTo: passwordWrap.trailingAnchor, constant: -10),
             passwordPromptLabel.topAnchor.constraint(equalTo: passwordWrap.topAnchor, constant: 8),
 
-            passwordField.leadingAnchor.constraint(equalTo: passwordWrap.leadingAnchor, constant: 10),
-            passwordField.trailingAnchor.constraint(equalTo: passwordWrap.trailingAnchor, constant: -10),
-            passwordField.topAnchor.constraint(equalTo: passwordPromptLabel.bottomAnchor, constant: 6),
-            passwordField.heightAnchor.constraint(equalToConstant: 26),
+            passwordFieldWrap.leadingAnchor.constraint(equalTo: passwordWrap.leadingAnchor, constant: 10),
+            passwordFieldWrap.trailingAnchor.constraint(equalTo: passwordWrap.trailingAnchor, constant: -10),
+            passwordFieldWrap.topAnchor.constraint(equalTo: passwordPromptLabel.bottomAnchor, constant: 6),
+            passwordFieldWrap.heightAnchor.constraint(equalToConstant: 30),
+
+            passwordField.leadingAnchor.constraint(equalTo: passwordFieldWrap.leadingAnchor, constant: 9),
+            passwordField.trailingAnchor.constraint(equalTo: passwordFieldWrap.trailingAnchor, constant: -9),
+            passwordField.centerYAnchor.constraint(equalTo: passwordFieldWrap.centerYAnchor),
 
             pwBtnRow.trailingAnchor.constraint(equalTo: passwordWrap.trailingAnchor, constant: -10),
-            pwBtnRow.topAnchor.constraint(equalTo: passwordField.bottomAnchor, constant: 7),
+            pwBtnRow.topAnchor.constraint(equalTo: passwordFieldWrap.bottomAnchor, constant: 8),
             pwBtnRow.bottomAnchor.constraint(equalTo: passwordWrap.bottomAnchor, constant: -8),
 
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            scrollView.topAnchor.constraint(equalTo: searchWrap.bottomAnchor, constant: 8),
+            scrollTopToSearchConstraint,
             scrollView.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
 
             listDoc.widthAnchor.constraint(equalTo: scrollView.contentView.widthAnchor),
@@ -614,6 +635,23 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
             searchWrap.isHidden = true
             footerHintLabel.stringValue = "↑↓ Mode · ⏎ Apply · 1/2/3 Quick Pick · Esc Close"
         }
+        updateScrollTopConstraint()
+    }
+
+    private func updateScrollTopConstraint() {
+        NSLayoutConstraint.deactivate([
+            scrollTopToSearchConstraint,
+            scrollTopToPasswordConstraint,
+            scrollTopToSectionConstraint
+        ])
+        if !passwordWrap.isHidden {
+            scrollTopToPasswordConstraint.isActive = true
+        } else if !searchWrap.isHidden {
+            scrollTopToSearchConstraint.isActive = true
+        } else {
+            scrollTopToSectionConstraint.isActive = true
+        }
+        needsLayout = true
     }
 
     private func applyFilters() {
@@ -778,8 +816,8 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
                 let desc: String
                 switch mode {
                 case .off: desc = "Hide Mac from AirDrop transfers"
-                case .contactsOnly: desc = "Discoverable only to saved contacts"
-                case .everyone: desc = "Discoverable to any nearby Apple device"
+                case .contactsOnly: desc = "Visible to saved contacts"
+                case .everyone: desc = "Visible to nearby Apple devices"
                 }
                 row.configure(
                     symbol: mode.symbolName,
@@ -800,11 +838,11 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
 
             let finderIdx = AirDropMode.allCases.count
             let openRow = nextRow()
-            let radioStatus = "Wi-Fi \(telemetry.powerOn ? "On" : "Off") · Bluetooth \(btPowerOn ? "On" : "Off")"
+            let radioStatus = "Wi-Fi \(telemetry.powerOn ? "On" : "Off") · BT \(btPowerOn ? "On" : "Off")"
             openRow.configure(
                 symbol: "paperplane.fill",
                 title: "Open AirDrop in Finder",
-                subtitle: "View nearby devices & send files (\(radioStatus))",
+                subtitle: "Send files · \(radioStatus)",
                 badge: "DROP",
                 rightSymbol: "arrow.up.right",
                 active: false
@@ -1022,12 +1060,13 @@ final class ControlHubView: NSView, NSTextFieldDelegate {
         }
     }
 
-    private func showPasswordPrompt(for net: WiFiNetworkInfo, hint: String?) {
+    func showPasswordPrompt(for net: WiFiNetworkInfo, hint: String?) {
         pendingPasswordNetwork = net
         passwordPromptLabel.stringValue = "Password for \(net.ssid)"
         passwordField.stringValue = ""
         passwordWrap.isHidden = false
         searchWrap.isHidden = true
+        updateScrollTopConstraint()
         setStatus(hint ?? "Enter Wi-Fi password and press Enter", color: hint != nil ? theme.orange : theme.accentLight)
         window?.makeFirstResponder(passwordField)
     }

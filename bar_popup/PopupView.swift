@@ -16,12 +16,12 @@ enum BarPopupMode: String {
     var preferredSize: NSSize {
         switch self {
         case .cpu: return NSSize(width: 356, height: 470)
-        case .ram: return NSSize(width: 342, height: 432)
-        case .battery: return NSSize(width: 322, height: 288)
-        case .weather: return NSSize(width: 336, height: 368)
+        case .ram: return NSSize(width: 346, height: 476)
+        case .battery: return NSSize(width: 322, height: 244)
+        case .weather: return NSSize(width: 340, height: 412)
         case .volume: return NSSize(width: 326, height: 322)
-        case .media: return NSSize(width: 318, height: 214)
-        case .keyboard: return NSSize(width: 286, height: 224)
+        case .media: return NSSize(width: 332, height: 214)
+        case .keyboard: return NSSize(width: 316, height: 204)
         case .theme: return NSSize(width: 368, height: 460)
         case .opacity: return NSSize(width: 332, height: 420)
         }
@@ -70,6 +70,8 @@ final class BarPopupView: NSView {
     private let hdrBadge = NSTextField(labelWithString: "")
     private let hdrBadgeWrap = NSView()
     private let hdrActionBtn: BarPillButton
+    private var hdrBadgeToActionConstraint: NSLayoutConstraint!
+    private var hdrBadgeToEdgeConstraint: NSLayoutConstraint!
 
     private let bodyStack = NSStackView()
     private let scrollView = NSScrollView()
@@ -150,12 +152,17 @@ final class BarPopupView: NSView {
         hdrBadgeWrap.wantsLayer = true
         hdrBadgeWrap.layer?.cornerRadius = 6
         hdrBadgeWrap.layer?.backgroundColor = theme.accent.withAlphaComponent(0.18).cgColor
+        hdrBadgeWrap.setContentHuggingPriority(.required, for: .horizontal)
         hdrBadgeWrap.isHidden = true
         addSubview(hdrBadgeWrap)
 
         hdrBadge.translatesAutoresizingMaskIntoConstraints = false
         hdrBadge.font = BarTheme.monoFont(size: 10.0, weight: .bold)
         hdrBadge.textColor = theme.accentLight
+        hdrBadge.alignment = .center
+        hdrBadge.maximumNumberOfLines = 1
+        hdrBadge.usesSingleLineMode = false
+        hdrBadge.setContentHuggingPriority(.required, for: .horizontal)
         hdrBadgeWrap.addSubview(hdrBadge)
 
         hdrActionBtn.isHidden = true
@@ -196,6 +203,9 @@ final class BarPopupView: NSView {
         footerStack.spacing = 6
         addSubview(footerStack)
 
+        hdrBadgeToActionConstraint = hdrBadgeWrap.trailingAnchor.constraint(equalTo: hdrActionBtn.leadingAnchor, constant: -6)
+        hdrBadgeToEdgeConstraint = hdrBadgeWrap.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
+
         NSLayoutConstraint.activate([
             effectView.leadingAnchor.constraint(equalTo: leadingAnchor),
             effectView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -218,12 +228,14 @@ final class BarPopupView: NSView {
             hdrActionBtn.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             hdrActionBtn.centerYAnchor.constraint(equalTo: hdrIcon.centerYAnchor),
 
-            hdrBadgeWrap.trailingAnchor.constraint(equalTo: hdrActionBtn.leadingAnchor, constant: -6),
+            hdrBadgeWrap.heightAnchor.constraint(greaterThanOrEqualToConstant: 20),
+            hdrBadgeToEdgeConstraint,
             hdrBadgeWrap.centerYAnchor.constraint(equalTo: hdrIcon.centerYAnchor),
             hdrBadge.leadingAnchor.constraint(equalTo: hdrBadgeWrap.leadingAnchor, constant: 7),
             hdrBadge.trailingAnchor.constraint(equalTo: hdrBadgeWrap.trailingAnchor, constant: -7),
-            hdrBadge.topAnchor.constraint(equalTo: hdrBadgeWrap.topAnchor, constant: 2),
-            hdrBadge.bottomAnchor.constraint(equalTo: hdrBadgeWrap.bottomAnchor, constant: -2),
+            hdrBadge.centerYAnchor.constraint(equalTo: hdrBadgeWrap.centerYAnchor),
+            hdrBadge.topAnchor.constraint(greaterThanOrEqualTo: hdrBadgeWrap.topAnchor, constant: 2),
+            hdrBadge.bottomAnchor.constraint(lessThanOrEqualTo: hdrBadgeWrap.bottomAnchor, constant: -2),
 
             divider.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             divider.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
@@ -460,7 +472,7 @@ final class BarPopupView: NSView {
             addSelectableRow(
                 symbol: "square.stack.3d.up.fill",
                 title: p.name,
-                subtitle: "Resident memory footprint",
+                subtitle: "Resident memory",
                 badge: p.valueText,
                 rightSymbol: nil
             ) {}
@@ -523,6 +535,8 @@ final class BarPopupView: NSView {
     private func buildWeather() {
         clearAll()
         hdrActionBtn.isHidden = false
+        hdrBadgeToEdgeConstraint.isActive = false
+        hdrBadgeToActionConstraint.isActive = true
         hdrActionBtn.update(symbol: "arrow.clockwise", title: "Refresh")
         hdrActionBtn.onClick = { [weak self] in
             self?.hdrActionBtn.update(title: "…")
@@ -562,7 +576,7 @@ final class BarPopupView: NSView {
         hero.configure(
             symbol: WeatherService.symbol(for: w.code),
             title: w.city,
-            subtitle: "\(w.desc) · Ощущается \(feelsSigned)",
+            subtitle: "\(w.desc) · Feels like \(feelsSigned)",
             badge: tempSigned,
             rightSymbol: nil,
             active: true,
@@ -584,13 +598,20 @@ final class BarPopupView: NSView {
             case 1: label = "Tomorrow"
             default: label = d.date
             }
+            let avgNum = Int(d.avgC) ?? 0
+            let avgSigned = avgNum > 0 ? "+\(avgNum)°C" : "\(d.avgC)°C"
             addSelectableRow(
                 symbol: "calendar",
                 title: label,
-                subtitle: "Range \(d.minC)° .. \(d.maxC)°C",
-                badge: "\(d.avgC)°",
+                subtitle: "Low \(d.minC)°C · High \(d.maxC)°C",
+                badge: avgSigned,
                 rightSymbol: nil
             ) {}
+        }
+
+        addFooterButton(symbol: "dot.radiowaves.left.and.right", title: "Weather Radar ↗") { [weak self] in
+            CmdRunner.spawnDetached("/usr/bin/open", ["-na", "kitty", "--args", "-e", "/opt/homebrew/bin/linecast", "radar"])
+            self?.onRequestClose?()
         }
     }
 
@@ -665,7 +686,7 @@ final class BarPopupView: NSView {
             }
         }
 
-        addFooterButton(symbol: "speaker.badge.exclamationmark", title: "Sound Settings ↗") { [weak self] in
+        addFooterButton(symbol: "slider.horizontal.3", title: "Sound Settings ↗") { [weak self] in
             if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
                 NSWorkspace.shared.open(url)
             }
@@ -681,12 +702,13 @@ final class BarPopupView: NSView {
         clearAll()
         setBadge(st.isPlaying ? "PLAY" : "IDLE")
 
+        let isIdle = !st.isPlaying && st.title == "Nothing Playing"
         let card = ItemPillRow(theme: theme)
         card.configure(
             symbol: st.isPlaying ? "music.note" : "music.quarternote.3",
             title: st.title,
-            subtitle: "\(st.artist) · \(st.app)",
-            badge: st.app.uppercased(),
+            subtitle: isIdle ? st.artist : "\(st.artist) · \(st.app)",
+            badge: isIdle ? nil : st.app.uppercased(),
             rightSymbol: nil,
             active: st.isPlaying,
             tint: theme.accent
@@ -728,7 +750,7 @@ final class BarPopupView: NSView {
         addSectionLabel("INPUT LAYOUTS", into: scrollStack)
         addSelectableRow(
             symbol: "globe",
-            title: "Toggle Layout (EN ↔ RU)",
+            title: "Switch Layout (EN ↔ RU)",
             subtitle: "Current active source: \(current.isEmpty ? "Unknown" : current)",
             badge: current.isEmpty ? nil : current,
             rightSymbol: "arrow.triangle.2.circlepath",
@@ -759,7 +781,7 @@ final class BarPopupView: NSView {
         addSelectableRow(
             symbol: "photo.on.rectangle.angled",
             title: "Auto · Wallpaper Palette",
-            subtitle: "Extract obsidian & accent from current wallpaper",
+            subtitle: "Sync palette with wallpaper",
             badge: info.mode == "wallpaper" ? "ACTIVE" : nil,
             rightSymbol: info.mode == "wallpaper" ? "checkmark.circle.fill" : "arrow.right",
             active: info.mode == "wallpaper",

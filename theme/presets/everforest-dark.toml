@@ -1,4 +1,4 @@
-name = "everforest-dark"
+name = "Everforest Dark"
 appearance = "dark"
 description = "Everforest Dark theme"
 override = false   # true = wallpaper changes will NOT replace this preset

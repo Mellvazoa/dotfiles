@@ -159,19 +159,20 @@ for i = 1, MAX_SPACES do
         size   = 12.0,
       },
       string          = i,
-      padding_left    = 8,
+      padding_left    = 7,
       padding_right   = 4,
+      y_offset        = 0,
       color           = colors.with_alpha(colors.grey, 0.78),
       highlight_color = colors.white,
     },
     label = {
       string          = "—",
       padding_left    = 2,
-      padding_right   = 8,
+      padding_right   = 7,
       color           = colors.with_alpha(colors.grey, 0.52),
       highlight_color = colors.white,
-      font            = "sketchybar-app-font:Regular:14.5",
-      y_offset        = -1,
+      font            = "sketchybar-app-font:Regular:13.5",
+      y_offset        = 0,
     },
     padding_left  = (i == 1) and 4 or 2,
     padding_right = 2,
@@ -180,7 +181,7 @@ for i = 1, MAX_SPACES do
       color         = colors.transparent,
       border_color  = colors.transparent,
       border_width  = 0,
-      height        = 22,
+      height        = 24,
       corner_radius = 7,
     },
     popup = { background = { border_width = 1, border_color = colors.island_border } },
@@ -221,8 +222,11 @@ for i = 1, MAX_SPACES do
       space_popup:set({ background = { image = "space." .. env.SID } })
       space:set({ popup = { drawing = "toggle" } })
     else
-      local op = (env.BUTTON == "right") and "--destroy" or "--focus"
-      sbar.exec("yabai -m space " .. op .. " " .. env.SID)
+      if env.BUTTON == "right" then
+        sbar.exec("yabai -m space --destroy " .. env.SID)
+      else
+        sbar.exec("rm -f /tmp/yabai_launch_target.json; ~/.config/yabai/scripts/focus_space.sh " .. env.SID)
+      end
     end
   end)
 end
@@ -294,7 +298,12 @@ local function update_space_apps(space_idx, apps_map, animate)
   end
 
   local function commit()
-    target_space:set({ label = { string = icon_line } })
+    target_space:set({
+      label = {
+        string   = icon_line,
+        y_offset = has_apps and 1 or 0,
+      },
+    })
   end
 
   if animate then
@@ -350,6 +359,13 @@ print(json.dumps(out, ensure_ascii=False))
 
     local focused = tonumber(data.focused) or 0
     local apps_by_space = data.apps or {}
+    local max_space = 1
+    for k, _ in pairs(apps_by_space) do
+      local n = tonumber(k)
+      if n and n > max_space then
+        max_space = n
+      end
+    end
 
     sbar.begin_config()
     for i = 1, MAX_SPACES do
@@ -366,6 +382,10 @@ print(json.dumps(out, ensure_ascii=False))
       if focused > 0 then
         space_state[i].selected = (i == focused)
       end
+      spaces[i]:set({
+        padding_left  = (i == 1) and 4 or 2,
+        padding_right = (i == max_space) and 4 or 2,
+      })
       update_space_apps(i, filtered, false)
     end
     sbar.end_config()
